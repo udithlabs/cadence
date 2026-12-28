@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Cadence",
+  "version": "1.0.0",
+  "description": "Calm, privacy-first network keep-alive with startup and sleep guardrails. Zero ads, zero tracking, zero site permissions.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "offscreen",
+    "notifications"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https: http:; object-src 'none'; base-uri 'none';"
+  },
+  "action": {
+    "default_title": "Cadence",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

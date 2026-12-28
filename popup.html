@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en" class="is-hydrating" data-palette="lapis" data-font="editorial">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadence</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke-linecap="round">
+            <path d="M17.3 6.7A7.5 7.5 0 1 0 17.3 17.3" stroke="currentColor" stroke-width="1.5" opacity="0.45"></path>
+            <path d="M15.4 8.6A4.8 4.8 0 1 0 15.4 15.4" stroke="currentColor" stroke-width="2"></path>
+            <circle class="badge-core-dot" cx="12" cy="12" r="1.9" fill="currentColor"></circle>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1 class="brand-title"><span class="brand-lead">C</span>adence</h1>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-tag">Private</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="theme-quick-btn" class="icon-btn" type="button" aria-label="Switch color theme" title="Switch theme">
+          <svg id="icon-sun" class="theme-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <svg id="icon-moon" class="theme-icon hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.2 14.5A8.5 8.5 0 0 1 9.5 3.8a8.5 8.5 0 1 0 10.7 10.7Z"></path>
+          </svg>
+        </button>
+
+        <button id="open-settings-btn" class="icon-btn" type="button" aria-label="Open settings" aria-controls="settings-sheet" aria-expanded="false" title="Settings">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2-View Segmented Navigation -->
+    <nav class="view-switcher" role="tablist" aria-label="Views">
+      <div id="tab-indicator" class="tab-indicator" aria-hidden="true"></div>
+      <button id="tab-monitor" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-monitor" data-view="monitor">
+        Monitor
+      </button>
+      <button id="tab-history" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-history" data-view="history" tabindex="-1">
+        History
+      </button>
+    </nav>
+
+    <!-- Main View Container -->
+    <main class="viewport">
+      <!-- VIEW 1: MONITOR -->
+      <section id="panel-monitor" class="view-panel active" role="tabpanel" aria-labelledby="tab-monitor">
+        <!-- Living Horizon Hero Card -->
+        <div id="horizon-card" class="horizon-card">
+          <!-- PATTERN 1: Lapis Tide — Layered Still Water Waves -->
+          <div id="horizon-waves" class="horizon-pattern pattern-lapis" aria-hidden="true">
+            <svg class="wave-layer wave-back" viewBox="0 0 360 120" preserveAspectRatio="none">
+              <path d="M0,64 C60,42 120,42 180,64 C240,86 300,86 360,64 L360,120 L0,120 Z"></path>
+            </svg>
+            <svg class="wave-layer wave-front" viewBox="0 0 360 120" preserveAspectRatio="none">
+              <path d="M0,76 C60,94 120,94 180,76 C240,58 300,58 360,76 L360,120 L0,120 Z"></path>
+            </svg>
+          </div>
+
+          <!-- PATTERN 2: Under Glow — Luminous Blush Horizon Band + Static Pre-Baked Grain -->
+          <div class="horizon-pattern pattern-underglow" aria-hidden="true">
+            <div class="ug-horizon-band"></div>
+            <div class="ug-horizon-core"></div>
+            <div class="ug-grain"></div>
+          </div>
+
+          <!-- PATTERN 3: Midnight Pine — Layered Misty Forest Trunks, Pine Boughs & Drifting Fog -->
+          <div class="horizon-pattern pattern-pine" aria-hidden="true">
+            <svg class="pine-canopy" viewBox="0 0 340 210" preserveAspectRatio="none">
+              <defs>
+                <!-- Soft backlit misty clearing filtering through pine trees -->
+                <radialGradient id="pine-clearing" cx="62%" cy="32%" r="55%">
+                  <stop offset="0%" stop-color="#D7ECE2" stop-opacity="0.22"></stop>
+                  <stop offset="55%" stop-color="#5FC79A" stop-opacity="0.06"></stop>
+                  <stop offset="100%" stop-color="#0E1714" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <rect width="340" height="210" fill="url(#pine-clearing)"></rect>
+              <!-- Distant hazy trunks -->
+              <g fill="#08120E" opacity="0.22">
+                <rect x="22" y="0" width="5" height="210"></rect>
+                <rect x="78" y="0" width="4" height="210"></rect>
+                <rect x="138" y="0" width="6" height="210"></rect>
+                <rect x="192" y="0" width="5" height="210"></rect>
+                <rect x="256" y="0" width="6" height="210"></rect>
+                <rect x="318" y="0" width="5" height="210"></rect>
+              </g>
+              <!-- Feathery pine canopy boughs framing top & right -->
+              <g fill="#0A1612" opacity="0.40">
+                <path d="M0,0 L86,0 L64,14 L76,22 L46,34 L58,42 L26,56 L36,64 L0,70 Z"></path>
+                <path d="M210,0 L340,0 L340,78 L314,68 L326,56 L292,50 L306,36 L268,32 L282,18 L236,16 Z"></path>
+              </g>
+              <!-- Foreground tapered pine trunks with subtle bark silhouette -->
+              <g fill="#07100D" opacity="0.50">
+                <path d="M40,0 L49,0 L53,210 L38,210 Z"></path>
+                <path d="M222,0 L229,0 L232,210 L220,210 Z"></path>
+                <path d="M286,0 L297,0 L302,210 L283,210 Z"></path>
+              </g>
+              <!-- Delicate branch silhouettes reaching from foreground trunks -->
+              <g stroke="#08130F" stroke-linecap="round" opacity="0.38" fill="none">
+                <path d="M46,38 Q68,44 82,36 M45,56 Q28,62 14,56" stroke-width="2"></path>
+                <path d="M291,48 Q268,54 252,44 M294,74 Q316,80 334,70" stroke-width="2"></path>
+              </g>
+            </svg>
+            <!-- Calm forest mist ribbon -->
+            <svg class="pine-mist" viewBox="0 0 360 120" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="pine-fog-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#E3EEE8" stop-opacity="0.22"></stop>
+                  <stop offset="60%" stop-color="#5FC79A" stop-opacity="0.09"></stop>
+                  <stop offset="100%" stop-color="#0E1714" stop-opacity="0"></stop>
+                </linearGradient>
+              </defs>
+              <path fill="url(#pine-fog-grad)" d="M0,46 C60,26 120,26 180,46 C240,66 300,66 360,46 L360,120 L0,120 Z"></path>
+            </svg>
+          </div>
+
+          <!-- PATTERN 4: Silver Spruce — Frosted Bokeh Orbs + Lush Frosted Spruce Fronds -->
+          <div class="horizon-pattern pattern-spruce" aria-hidden="true">
+            <svg class="spruce-bokeh" viewBox="0 0 340 210" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <radialGradient id="spruce-orb-a">
+                  <stop offset="0%" stop-color="#DBFFF3" stop-opacity="0.34"></stop>
+                  <stop offset="100%" stop-color="#65C9C3" stop-opacity="0"></stop>
+                </radialGradient>
+                <radialGradient id="spruce-orb-b">
+                  <stop offset="0%" stop-color="#65C9C3" stop-opacity="0.30"></stop>
+                  <stop offset="100%" stop-color="#006268" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <circle class="bokeh-orb orb-1" cx="56" cy="36" r="46" fill="url(#spruce-orb-a)"></circle>
+              <circle class="bokeh-orb orb-2" cx="272" cy="48" r="56" fill="url(#spruce-orb-b)"></circle>
+              <circle class="bokeh-orb orb-3" cx="182" cy="148" r="64" fill="url(#spruce-orb-a)"></circle>
+              <!-- Lush frosted spruce needle boughs framing top-right & lower-left corners -->
+              <g class="spruce-fronds" stroke="#DBFFF3" stroke-linecap="round" fill="none">
+                <!-- Primary top-right frosted spruce bough -->
+                <path d="M352,20 Q296,38 248,74" stroke-width="1.7" opacity="0.38"></path>
+                <g stroke-width="1.2" opacity="0.30">
+                  <path d="M338,24 L328,8 M338,24 L350,36"></path>
+                  <path d="M326,28 L314,11 M326,28 L339,43"></path>
+                  <path d="M313,34 L301,17 M313,34 L327,49"></path>
+                  <path d="M300,41 L287,24 M300,41 L314,56"></path>
+                  <path d="M287,49 L274,33 M287,49 L301,63"></path>
+                  <path d="M274,57 L262,42 M274,57 L288,71"></path>
+                  <path d="M262,65 L250,51 M262,65 L275,78"></path>
+                </g>
+                <!-- Secondary lower-right frost twig -->
+                <path d="M350,120 Q314,132 284,154" stroke-width="1.4" opacity="0.28"></path>
+                <g stroke-width="1.1" opacity="0.24">
+                  <path d="M334,126 L324,112 M334,126 L345,138"></path>
+                  <path d="M318,133 L308,119 M318,133 L330,145"></path>
+                  <path d="M302,142 L292,129 M302,142 L314,153"></path>
+                </g>
+                <!-- Bottom-left frosted needle sprig -->
+                <path d="M-8,192 Q42,166 86,132" stroke-width="1.5" opacity="0.28"></path>
+                <g stroke-width="1.15" opacity="0.23">
+                  <path d="M10,181 L0,166 M10,181 L24,189"></path>
+                  <path d="M24,173 L14,157 M24,173 L38,181"></path>
+                  <path d="M39,163 L29,147 M39,163 L53,171"></path>
+                  <path d="M54,153 L45,138 M54,153 L68,160"></path>
+                  <path d="M69,143 L60,129 M69,143 L82,150"></path>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Horizon Top Row: Live Status Pill & Cadence/Target -->
+          <div class="horizon-top">
+            <span id="horizon-pill" class="horizon-pill">
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span id="stone-state-text" class="pill-text">Ready</span>
+            </span>
+            <span id="horizon-target-pill" class="horizon-meta">Google</span>
+          </div>
+
+          <!-- Horizon Center: Readout + Sparkline on Left, Tactile Power Disc on Right -->
+          <div class="horizon-main">
+            <div class="horizon-readout">
+              <div id="stone-latency" class="hero-latency">Standby</div>
+              <div class="status-caption">
+                <span id="status-headline" class="status-headline" aria-live="polite">Ready when you are</span>
+                <span id="status-subline" class="status-subline">Press to keep Google steady</span>
+              </div>
+              <!-- Inline 14-ping calm pulse strip -->
+              <div id="monitor-sparkline" class="mini-sparkline" aria-hidden="true"></div>
+            </div>
+
+            <div class="power-anchor">
+              <div id="breath-rings" class="breath-rings" aria-hidden="true">
+                <span id="ping-echo" class="echo-ring"></span>
+              </div>
+              <button id="toggle-btn" class="breath-stone" type="button" aria-label="Start network keep-alive">
+                <span class="stone-idle-content">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3v8"></path>
+                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                  </svg>
+                </span>
+                <span class="stone-active-content hidden">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="5" width="4" height="14" rx="1.2"></rect>
+                    <rect x="14" y="5" width="4" height="14" rx="1.2"></rect>
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Horizon Frosted Quick-Stats Strip -->
+          <div class="horizon-stats">
+            <div class="hstat">
+              <span class="hstat-label">Average</span>
+              <span id="mon-avg" class="hstat-val">&mdash;</span>
+            </div>
+            <div class="hstat">
+              <span class="hstat-label">Stability</span>
+              <span id="mon-stability" class="hstat-val">&mdash;</span>
+            </div>
+            <div class="hstat">
+              <span class="hstat-label">Checks</span>
+              <span id="mon-sent" class="hstat-val">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Notice (Sleep pause or connection drop) -->
+        <div id="notice-banner" class="notice-banner hidden" role="status" aria-live="polite">
+          <div class="notice-body">
+            <svg class="notice-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 8v4M12 16h.01"></path>
+            </svg>
+            <span id="notice-text" class="notice-text"></span>
+          </div>
+          <button id="notice-resume-btn" class="notice-action hidden" type="button">Resume</button>
+        </div>
+
+        <!-- Elevated Controls Surface -->
+        <div class="surface-card controls-card">
+          <div class="control-row">
+            <label for="network-select" class="control-label">Target</label>
+            <div class="select-wrap">
+              <select id="network-select" class="quiet-select">
+                <option value="airtel">Airtel</option>
+                <option value="dialog">Dialog</option>
+                <option value="hutch">Hutch</option>
+                <option value="mobitel">Mobitel</option>
+                <option value="slt">SLT Broadband</option>
+                <option value="google">Google</option>
+                <option value="cloudflare">Cloudflare</option>
+                <option value="quad9">Quad9</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <span id="cadence-label" class="control-label">Interval</span>
+            <div class="cadence-group" role="radiogroup" aria-labelledby="cadence-label">
+              <button class="cadence-btn" type="button" role="radio" aria-checked="false" data-interval="5">5s</button>
+              <button class="cadence-btn" type="button" role="radio" aria-checked="false" data-interval="10">10s</button>
+              <button class="cadence-btn active" type="button" role="radio" aria-checked="true" data-interval="15">15s</button>
+              <button class="cadence-btn" type="button" role="radio" aria-checked="false" data-interval="30">30s</button>
+              <button class="cadence-btn" type="button" role="radio" aria-checked="false" data-interval="60">1m</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Elevated Recent Activity Feed -->
+        <div class="surface-card activity-section">
+          <div class="section-bar">
+            <h2 class="section-heading">Recent activity</h2>
+            <button id="quick-clear-btn" class="text-btn" type="button">Clear</button>
+          </div>
+          <div id="recent-log-list" class="log-list" role="log" aria-live="off">
+            <div class="empty-state">No activity yet. Press the power button above to begin.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: HISTORY / TELEMETRY -->
+      <section id="panel-history" class="view-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <!-- Elevated Latency Chart Card -->
+        <div class="surface-card chart-card">
+          <div class="section-bar">
+            <h2 class="section-heading">Latency over time</h2>
+            <span id="chart-readout" class="chart-readout" aria-live="polite">No readings yet</span>
+          </div>
+
+          <div class="chart-stage">
+            <canvas id="latency-chart" class="latency-chart" width="316" height="124" tabindex="0" role="img" aria-label="Latency over time chart. Use left and right arrow keys to inspect individual readings."></canvas>
+            <div id="chart-empty" class="chart-empty">
+              <span>Readings will appear here once active</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Elevated Telemetry Summary Card -->
+        <div class="surface-card ledger-card">
+          <div class="ledger-row">
+            <div class="ledger-cell">
+              <span class="ledger-label">Sent</span>
+              <span id="stat-sent" class="ledger-value">0</span>
+            </div>
+            <div class="ledger-cell">
+              <span class="ledger-label">Drops</span>
+              <span id="stat-drops" class="ledger-value">0</span>
+            </div>
+            <div class="ledger-cell">
+              <span class="ledger-label">Stability</span>
+              <span id="stat-stability" class="ledger-value">&mdash;</span>
+            </div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-cell">
+              <span class="ledger-label">Fastest</span>
+              <span id="stat-min" class="ledger-value">&mdash;</span>
+            </div>
+            <div class="ledger-cell">
+              <span class="ledger-label">Average</span>
+              <span id="stat-avg" class="ledger-value">&mdash;</span>
+            </div>
+            <div class="ledger-cell">
+              <span class="ledger-label">Peak</span>
+              <span id="stat-max" class="ledger-value">&mdash;</span>
+            </div>
+          </div>
+
+          <p id="traffic-estimate" class="ledger-note">Estimated overhead: 0.0 KB</p>
+        </div>
+
+        <!-- Elevated Full Session Log -->
+        <div class="surface-card activity-section activity-section-history">
+          <div class="section-bar">
+            <h2 class="section-heading">Session log</h2>
+            <button id="copy-log-btn" class="text-btn" type="button">Copy</button>
+          </div>
+          <div id="full-log-list" class="log-list">
+            <div class="empty-state">No entries recorded yet.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Settings Slide-In Sheet -->
+    <div id="sheet-scrim" class="sheet-scrim" aria-hidden="true"></div>
+    <aside id="settings-sheet" class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-hidden="true" inert>
+      <header class="sheet-header">
+        <button id="close-settings-btn" class="icon-btn" type="button" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M12 19l-7-7 7-7"></path>
+          </svg>
+        </button>
+        <h2 id="settings-title" class="sheet-title">Settings</h2>
+        <span class="sheet-spacer" aria-hidden="true"></span>
+      </header>
+
+      <div class="sheet-body">
+        <!-- Appearance: Mode + Atmosphere Palette Picker -->
+        <div class="surface-card settings-card">
+          <h3 class="settings-heading">Appearance</h3>
+          <div class="theme-segment" role="radiogroup" aria-label="Color mode">
+            <button class="theme-opt" type="button" role="radio" aria-checked="true" data-theme-choice="auto">Auto</button>
+            <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-choice="light">Light</button>
+            <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-choice="dark">Dark</button>
+          </div>
+
+          <div class="palette-section">
+            <span id="palette-label" class="palette-subhead">Atmosphere &amp; pattern</span>
+            <div class="palette-grid" role="radiogroup" aria-labelledby="palette-label">
+              <button class="palette-card active" type="button" role="radio" aria-checked="true" data-palette-choice="lapis">
+                <span class="swatch swatch-lapis" aria-hidden="true">
+                  <svg viewBox="0 0 120 42" preserveAspectRatio="none">
+                    <path fill="rgba(255,255,255,0.22)" d="M0,26 C25,18 45,32 70,25 C95,18 108,28 120,24 L120,42 L0,42 Z"></path>
+                  </svg>
+                </span>
+                <span class="palette-meta">
+                  <span class="palette-name">Lapis Tide</span>
+                  <span class="palette-desc">Still waves</span>
+                </span>
+              </button>
+
+              <button class="palette-card" type="button" role="radio" aria-checked="false" data-palette-choice="underglow">
+                <span class="swatch swatch-underglow" aria-hidden="true">
+                  <span class="sw-glow-line"></span>
+                </span>
+                <span class="palette-meta">
+                  <span class="palette-name">Under Glow</span>
+                  <span class="palette-desc">Horizon grain</span>
+                </span>
+              </button>
+
+              <button class="palette-card" type="button" role="radio" aria-checked="false" data-palette-choice="pine">
+                <span class="swatch swatch-pine" aria-hidden="true">
+                  <svg viewBox="0 0 120 42" preserveAspectRatio="none">
+                    <g fill="#07100D" opacity="0.55">
+                      <rect x="16" y="0" width="5" height="42"></rect>
+                      <rect x="44" y="0" width="4" height="42"></rect>
+                      <rect x="82" y="0" width="6" height="42"></rect>
+                      <rect x="102" y="0" width="4" height="42"></rect>
+                    </g>
+                    <path fill="rgba(227,238,232,0.18)" d="M0,28 C30,18 70,34 120,24 L120,42 L0,42 Z"></path>
+                  </svg>
+                </span>
+                <span class="palette-meta">
+                  <span class="palette-name">Midnight Pine</span>
+                  <span class="palette-desc">Forest mist</span>
+                </span>
+              </button>
+
+              <button class="palette-card" type="button" role="radio" aria-checked="false" data-palette-choice="spruce">
+                <span class="swatch swatch-spruce" aria-hidden="true">
+                  <svg viewBox="0 0 120 42" preserveAspectRatio="none">
+                    <circle cx="24" cy="14" r="14" fill="rgba(219,255,243,0.28)"></circle>
+                    <circle cx="88" cy="24" r="18" fill="rgba(101,201,195,0.26)"></circle>
+                    <g stroke="#DBFFF3" stroke-linecap="round" fill="none">
+                      <path d="M122,7 Q96,16 74,31" stroke-width="1.4" opacity="0.58"></path>
+                      <path d="M108,13 L100,4 M108,13 L116,21 M96,19 L88,10 M96,19 L104,27 M84,25 L77,17 M84,25 L92,33" stroke-width="1" opacity="0.45"></path>
+                    </g>
+                  </svg>
+                </span>
+                <span class="palette-meta">
+                  <span class="palette-name">Silver Spruce</span>
+                  <span class="palette-desc">Winter frost</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="font-section">
+            <span id="font-label" class="palette-subhead">Typography</span>
+            <div class="font-segment" role="radiogroup" aria-labelledby="font-label">
+              <button class="font-opt font-preview-editorial active" type="button" role="radio" aria-checked="true" data-font-choice="editorial">
+                <span class="font-specimen" aria-hidden="true">Aa</span>
+                <span class="font-opt-name">Editorial</span>
+              </button>
+              <button class="font-opt font-preview-literary" type="button" role="radio" aria-checked="false" data-font-choice="literary">
+                <span class="font-specimen" aria-hidden="true">Aa</span>
+                <span class="font-opt-name">Literary</span>
+              </button>
+              <button class="font-opt font-preview-modern" type="button" role="radio" aria-checked="false" data-font-choice="modern">
+                <span class="font-specimen" aria-hidden="true">Aa</span>
+                <span class="font-opt-name">Modern</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Safety Guardrails -->
+        <div class="surface-card settings-card">
+          <h3 class="settings-heading">Network safety</h3>
+
+          <div class="startup-mode-row">
+            <div class="toggle-copy">
+              <span id="startup-mode-label" class="toggle-title">On browser startup</span>
+              <span id="startup-behavior-desc" class="toggle-desc">Starts paused on launch and asks before sending checks.</span>
+            </div>
+            <div class="theme-segment startup-segment" role="radiogroup" aria-labelledby="startup-mode-label">
+              <button class="startup-opt" type="button" role="radio" aria-checked="false" data-startup-choice="auto">Auto</button>
+              <button class="startup-opt active" type="button" role="radio" aria-checked="true" data-startup-choice="ask">Ask</button>
+              <button class="startup-opt" type="button" role="radio" aria-checked="false" data-startup-choice="off">Off</button>
+            </div>
+          </div>
+
+          <label class="toggle-row" for="pref-sleep-pause">
+            <span class="toggle-copy">
+              <span class="toggle-title">Pause after laptop sleep</span>
+              <span class="toggle-desc">Automatically pauses after idle gaps so you never ping on the wrong network.</span>
+            </span>
+            <span class="switch-wrap">
+              <input id="pref-sleep-pause" type="checkbox" class="switch-input" checked>
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Custom Targets -->
+        <div class="surface-card settings-card">
+          <div class="settings-card-head">
+            <h3 class="settings-heading">Custom targets</h3>
+            <span id="custom-count-badge" class="settings-count">0 / 3</span>
+          </div>
+          <p class="settings-copy">Add your own endpoints. Saved targets appear in the Target menu.</p>
+          <div class="custom-url-row">
+            <label for="custom-url-input" class="sr-only">Add custom target URL</label>
+            <input id="custom-url-input" class="url-input" type="url" inputmode="url" placeholder="https://example.com" spellcheck="false" autocomplete="off" aria-describedby="custom-url-feedback">
+            <button id="save-url-btn" class="save-url-btn" type="button">Add</button>
+          </div>
+          <p id="custom-url-feedback" class="url-feedback" aria-live="polite"></p>
+          <div id="custom-targets-list" class="custom-targets-list" aria-live="polite"></div>
+        </div>
+
+        <!-- Privacy Guarantee -->
+        <div class="surface-card settings-card">
+          <h3 class="settings-heading">Privacy architecture</h3>
+          <ul class="privacy-list">
+            <li>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span>Zero site permissions &mdash; cannot read or change web pages</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span>Pings omit cookies and referrer headers</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span>Zero IP lookups, external fonts, ads, or analytics</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Data Management -->
+        <div class="surface-card settings-card">
+          <h3 class="settings-heading">Local data</h3>
+          <div class="action-list">
+            <button id="btn-clear-logs" class="action-row" type="button">
+              <span class="action-title">Clear activity log</span>
+              <span class="action-meta">Logs only</span>
+            </button>
+
+            <button id="btn-clear-urls" class="action-row" type="button">
+              <span class="action-title">Clear custom targets</span>
+              <span class="action-meta">Saved URLs</span>
+            </button>
+
+            <button id="btn-reset-stats" class="action-row" type="button">
+              <span class="action-title">Reset counters and history</span>
+              <span class="action-meta">Keeps settings</span>
+            </button>
+
+            <button id="btn-full-reset" class="action-row action-row-danger" type="button">
+              <span class="action-title">Reset everything</span>
+              <span class="action-meta">Factory defaults</span>
+            </button>
+          </div>
+        </div>
+
+        <footer class="sheet-footer">
+          Cadence v1.0.0 &mdash; Offline local build
+        </footer>
+      </div>
+    </aside>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
