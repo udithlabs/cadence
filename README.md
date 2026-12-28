@@ -37,7 +37,6 @@ Privacy isn’t a toggle in Cadence—it’s enforced at the Manifest V3 boundar
 - **Zero third-party calls:** No IP/ISP lookup services, no telemetry, no analytics, no remote fonts, no ad banners, and no remote auto-update channels.
 - **100% offline bundled assets:** All 12 `.woff2` typefaces (`fonts/`), textures (`grain.png`), and SVG artwork are self-hosted locally under a strict Content Security Policy (`default-src 'self'`).
 - **Zero disk-backed keep-alive traces:** The ephemeral offscreen keep-alive page exists only while actively pinging, performs zero disk writes, and closes immediately when paused.
-- **Zero background video lag:** The popup renders at 0 idle FPS (no continuous 60 FPS GPU loops or live SVG noise shaders), so opening Cadence never causes background YouTube or video playback to stutter.
 
 ---
 
