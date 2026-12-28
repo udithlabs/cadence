@@ -8,6 +8,26 @@
 
 ---
 
+## How It Works
+
+Mobile networks, pocket routers, and phone hotspots aggressively save power and shared IP capacity by putting idle connections to sleep—dropping 4G/5G radios into idle mode (`RRC_IDLE`), expiring carrier-grade NAT (CGNAT) sessions, or letting Wi-Fi links nap. When you open a tab or resume browsing after a brief pause, the connection has to wake back up and re-negotiate, causing sudden micro-freezes, sluggish page loads, or stalled downloads.
+
+**Cadence** prevents that by sending a tiny, cookie-free `HEAD` keep-alive check (~0.5 KB, headers only—no page downloads) to your chosen endpoint on a steady interval (`5s`–`1m`) while measuring live round-trip latency.
+
+### What Cadence Does
+- **Keeps idle connections warm:** Helps keep 4G/5G radios, carrier NAT tables, and mobile hotspots awake on Sri Lankan networks so connections respond immediately.
+- **Reduces wake-up stalls & micro-freezes:** Smooths out idle hiccups and connection timeouts during browsing, streams, or long downloads.
+- **Monitors real-time latency & drops:** Tracks live response time (`ms`), session average, fastest/peak latency, stability percentage, and missed checks in a sparkline and interactive history chart.
+- **Protects you across sleep & restarts:** Automatically pauses on laptop sleep, clock jumps, or when all browser windows close, and asks before resuming so you never ping the wrong network.
+
+### What Cadence Doesn’t Do
+- **Doesn’t increase your ISP speed cap:** It won’t turn a slower plan into a faster one, bypass FUP/throttling, or add extra Mbps of bandwidth.
+- **Doesn’t fix weak signal or tower congestion:** If your local cell tower is overloaded or your physical signal drops, Cadence cannot override it—it will report the latency spikes and drops honestly.
+- **Doesn’t act as a VPN, proxy, or DNS changer:** Picking Cloudflare or Quad9 only uses their endpoints as keep-alive ping targets; it never routes your browsing traffic through them or modifies your system DNS.
+- **Doesn’t track you or read your tabs:** It requests zero site permissions, sends no cookies or referrers, makes no third-party IP or analytics requests, and contains zero ads.
+
+---
+
 ## Super Private by Architecture
 
 Privacy isn’t a toggle in Cadence—it’s enforced at the Manifest V3 boundary:
