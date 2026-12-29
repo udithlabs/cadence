@@ -12,18 +12,19 @@
 
 const ALARM_NAME = 'cadenceHeartbeat';
 const PROMPT_ID = 'cadence-session-prompt';
+const PROMPT_AUTO_DISMISS_MS = 5000;
 const PING_TIMEOUT_MS = 4000;
 const MAX_LOGS = 60;
 const BACKWARD_CLOCK_JUMP_MS = -5000;
 
-const PALETTE_BADGE_COLORS = {
+const PALETTE_BADGE_COLORS = Object.assign(Object.create(null), {
   lapis: '#254E8F',
   underglow: '#694781',
   pine: '#1E5C45',
   spruce: '#006268'
-};
+});
 
-const PRESET_TARGETS = {
+const PRESET_TARGETS = Object.assign(Object.create(null), {
   google: { name: 'Google', host: 'www.google.com', url: 'https://www.google.com' },
   hutch: { name: 'Hutch', host: 'oneapp.hutch.lk', url: 'https://oneapp.hutch.lk' },
   dialog: { name: 'Dialog', host: 'selfcare.dialog.lk', url: 'https://selfcare.dialog.lk' },
@@ -35,7 +36,7 @@ const PRESET_TARGETS = {
   custom1: { name: 'Custom 1', isCustom: true },
   custom2: { name: 'Custom 2', isCustom: true },
   custom3: { name: 'Custom 3', isCustom: true }
-};
+});
 
 let isRunning = false;
 let pingInterval = 15;
@@ -56,6 +57,9 @@ let colorPalette = 'lapis';
 let lastBadgeLatency = 0;
 
 let pingTimeoutId = null;
+let promptDismissTimerId = null;
+let promptGeneration = 0;
+let promptActive = false;
 let activePingController = null;
 let pingRunGeneration = 0;
 let stateEpoch = 0;
@@ -176,17 +180,53 @@ async function markTick() {
   await quiet(chrome.storage.session.set({ lastTick }));
 }
 
+function cancelPromptDismissTimer() {
+  if (promptDismissTimerId) {
+    clearTimeout(promptDismissTimerId);
+    promptDismissTimerId = null;
+  }
+}
+
+function clearPromptNotification() {
+  promptGeneration++;
+  promptActive = false;
+  cancelPromptDismissTimer();
+  return quiet(chrome.notifications.clear(PROMPT_ID));
+}
+
 async function promptToStart(title, message, onLabel) {
+  const myPromptGen = ++promptGeneration;
+  promptActive = true;
+  cancelPromptDismissTimer();
+
   // Clear any existing prompt first so Windows always re-surfaces the toast
   await quiet(chrome.notifications.clear(PROMPT_ID));
+  if (myPromptGen !== promptGeneration) return;
+
   await quiet(chrome.notifications.create(PROMPT_ID, {
     type: 'basic',
     iconUrl: chrome.runtime.getURL('icon128.png'),
     title,
     message,
     buttons: [{ title: onLabel }, { title: 'Keep off' }],
-    requireInteraction: true
+    requireInteraction: false
   }));
+  if (myPromptGen !== promptGeneration) {
+    // If cleared mid-create (e.g., user clicked Start), remove the just-created zombie toast
+    if (!promptActive) {
+      await quiet(chrome.notifications.clear(PROMPT_ID));
+    }
+    return;
+  }
+
+  // Auto-dismiss after 5s if ignored (also clears it from Windows Action Center)
+  promptDismissTimerId = setTimeout(() => {
+    promptDismissTimerId = null;
+    if (myPromptGen === promptGeneration) {
+      promptActive = false;
+      quiet(chrome.notifications.clear(PROMPT_ID));
+    }
+  }, PROMPT_AUTO_DISMISS_MS);
 }
 
 // Serialize all offscreen create/close operations so a Stop during createDocument
@@ -249,7 +289,36 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-async function persistState(extra = {}) {
+// Runtime state only — never overwrites user preference keys (startupBehavior,
+// pauseAfterSleep, pingInterval, target, custom URLs) during routine pings/stops.
+async function persistRuntimeState(extra = {}) {
+  await chrome.storage.local.set({
+    isRunning,
+    sentCount,
+    dropCount,
+    consecutiveDrops,
+    sessionStartedAt,
+    lastPauseReason,
+    logs,
+    ...extra
+  });
+}
+
+async function persistSettingsState(extra = {}) {
+  await chrome.storage.local.set({
+    pingInterval,
+    selectedTargetKey,
+    customUrl1,
+    customUrl2,
+    customUrl3,
+    startupBehavior,
+    pauseAfterSleep,
+    ...extra
+  });
+  await quiet(chrome.storage.local.remove?.('promptOnStartup'));
+}
+
+async function persistAllState(extra = {}) {
   await chrome.storage.local.set({
     isRunning,
     pingInterval,
@@ -267,6 +336,7 @@ async function persistState(extra = {}) {
     logs,
     ...extra
   });
+  await quiet(chrome.storage.local.remove?.('promptOnStartup'));
 }
 
 function abortActivePing() {
@@ -281,7 +351,7 @@ function abortActivePing() {
 async function pushLog(entry) {
   logs.unshift(entry);
   if (logs.length > MAX_LOGS) logs.pop();
-  await persistState();
+  await persistRuntimeState();
 }
 
 async function startPingerLoop({ resetSession = false } = {}) {
@@ -306,8 +376,8 @@ async function startPingerLoop({ resetSession = false } = {}) {
 
   await quiet(chrome.storage.session.set({ awaitingWindowPrompt: false }));
   await markTick();
-  await persistState();
-  quiet(chrome.notifications.clear(PROMPT_ID));
+  await persistRuntimeState();
+  clearPromptNotification();
 
   if (myGen !== pingRunGeneration || !isRunning) return;
 
@@ -347,8 +417,8 @@ async function stopPingerLoop(pauseReason = null) {
   await closeOffscreen();
   if (myGen !== pingRunGeneration) return;
 
-  quiet(chrome.notifications.clear(PROMPT_ID));
-  await persistState();
+  clearPromptNotification();
+  await persistRuntimeState();
 }
 
 async function pauseAfterGap(gapMs, isClockJump = false) {
@@ -537,16 +607,24 @@ async function init() {
     if (saved.pingInterval && [5, 10, 15, 30, 60].includes(Number(saved.pingInterval))) {
       pingInterval = Number(saved.pingInterval);
     }
-    if (saved.selectedTargetKey && PRESET_TARGETS[saved.selectedTargetKey]) {
+    if (typeof saved.selectedTargetKey === 'string' && Object.hasOwn(PRESET_TARGETS, saved.selectedTargetKey)) {
       selectedTargetKey = saved.selectedTargetKey;
     }
     if (typeof saved.customUrl1 === 'string') customUrl1 = sanitizeUrl(saved.customUrl1);
     if (typeof saved.customUrl2 === 'string') customUrl2 = sanitizeUrl(saved.customUrl2);
     if (typeof saved.customUrl3 === 'string') customUrl3 = sanitizeUrl(saved.customUrl3);
+    let migratedStartup = false;
     if (['auto', 'ask', 'off'].includes(saved.startupBehavior)) {
       startupBehavior = saved.startupBehavior;
     } else if (typeof saved.promptOnStartup === 'boolean') {
       startupBehavior = saved.promptOnStartup ? 'ask' : 'off';
+      migratedStartup = true;
+    }
+    if (migratedStartup || saved.startupBehavior === undefined) {
+      await quiet(chrome.storage.local.set({ startupBehavior }));
+    }
+    if (saved.promptOnStartup !== undefined) {
+      await quiet(chrome.storage.local.remove?.('promptOnStartup'));
     }
     if (typeof saved.pauseAfterSleep === 'boolean') pauseAfterSleep = saved.pauseAfterSleep;
     if (typeof saved.sentCount === 'number' && saved.sentCount >= 0) sentCount = saved.sentCount;
@@ -557,7 +635,7 @@ async function init() {
     if (saved.sessionStartedAt) sessionStartedAt = saved.sessionStartedAt;
     if (saved.lastPauseReason) lastPauseReason = saved.lastPauseReason;
     if (Array.isArray(saved.logs)) logs = saved.logs;
-    if (saved.colorPalette && PALETTE_BADGE_COLORS[saved.colorPalette]) {
+    if (typeof saved.colorPalette === 'string' && Object.hasOwn(PALETTE_BADGE_COLORS, saved.colorPalette)) {
       colorPalette = saved.colorPalette;
     }
     lastTick = session.lastTick || 0;
@@ -622,14 +700,46 @@ async function init() {
 
 const ready = init();
 
-// Harmonize toolbar badge color live when user switches atmosphere palette in Settings
+// Harmonize toolbar badge color and user prefs live whenever popup writes directly to storage
 chrome.storage.onChanged?.addListener((changes, area) => {
-  if (area !== 'local' || !changes.colorPalette) return;
-  const next = changes.colorPalette.newValue;
-  if (next && PALETTE_BADGE_COLORS[next]) {
-    colorPalette = next;
-    if (isRunning && consecutiveDrops === 0) {
-      updateBadge(true, false, lastBadgeLatency);
+  if (area !== 'local') return;
+  if (changes.colorPalette) {
+    const next = changes.colorPalette.newValue;
+    if (typeof next === 'string' && Object.hasOwn(PALETTE_BADGE_COLORS, next)) {
+      colorPalette = next;
+      if (isRunning && consecutiveDrops === 0) {
+        updateBadge(true, false, lastBadgeLatency);
+      }
+    }
+  }
+  if (changes.startupBehavior) {
+    const nextMode = changes.startupBehavior.newValue;
+    if (['auto', 'ask', 'off'].includes(nextMode)) {
+      startupBehavior = nextMode;
+    }
+  }
+  if (changes.pauseAfterSleep && typeof changes.pauseAfterSleep.newValue === 'boolean') {
+    pauseAfterSleep = changes.pauseAfterSleep.newValue;
+  }
+  if (changes.pingInterval) {
+    const parsedInt = Number(changes.pingInterval.newValue);
+    if ([5, 10, 15, 30, 60].includes(parsedInt)) {
+      pingInterval = parsedInt;
+    }
+  }
+  if (changes.customUrl1 && typeof changes.customUrl1.newValue === 'string') {
+    customUrl1 = sanitizeUrl(changes.customUrl1.newValue);
+  }
+  if (changes.customUrl2 && typeof changes.customUrl2.newValue === 'string') {
+    customUrl2 = sanitizeUrl(changes.customUrl2.newValue);
+  }
+  if (changes.customUrl3 && typeof changes.customUrl3.newValue === 'string') {
+    customUrl3 = sanitizeUrl(changes.customUrl3.newValue);
+  }
+  if (changes.selectedTargetKey) {
+    const nextKey = changes.selectedTargetKey.newValue;
+    if (typeof nextKey === 'string' && Object.hasOwn(PRESET_TARGETS, nextKey)) {
+      selectedTargetKey = nextKey;
     }
   }
 });
@@ -705,7 +815,7 @@ chrome.notifications.onButtonClicked.addListener(safely((notificationId, buttonI
   if (notificationId !== PROMPT_ID) return;
   return serializeOp(async () => {
     await ready;
-    quiet(chrome.notifications.clear(PROMPT_ID));
+    clearPromptNotification();
     if (buttonIndex === 0) {
       await startPingerLoop({ resetSession: true });
     }
@@ -714,7 +824,7 @@ chrome.notifications.onButtonClicked.addListener(safely((notificationId, buttonI
 
 chrome.notifications.onClicked.addListener(safely(async (notificationId) => {
   if (notificationId === PROMPT_ID) {
-    quiet(chrome.notifications.clear(PROMPT_ID));
+    clearPromptNotification();
   }
 }));
 
@@ -731,13 +841,13 @@ async function processMessage(msg) {
       return { status: 'ok', isRunning, sessionStartedAt };
 
     case 'UPDATE_SETTINGS': {
-      let targetChanged = Boolean(msg.selectedTargetKey && msg.selectedTargetKey !== selectedTargetKey);
-      const intervalChanged = Boolean(msg.pingInterval && Number(msg.pingInterval) !== pingInterval);
+      let targetChanged = Boolean(msg.targetChanged) || Boolean(msg.selectedTargetKey && msg.selectedTargetKey !== selectedTargetKey);
+      const intervalChanged = Boolean(msg.intervalChanged) || Boolean(msg.pingInterval && Number(msg.pingInterval) !== pingInterval);
 
       if (msg.customUrl1 !== undefined) customUrl1 = sanitizeUrl(msg.customUrl1);
       if (msg.customUrl2 !== undefined) customUrl2 = sanitizeUrl(msg.customUrl2);
       if (msg.customUrl3 !== undefined) customUrl3 = sanitizeUrl(msg.customUrl3);
-      if (msg.selectedTargetKey && PRESET_TARGETS[msg.selectedTargetKey]) {
+      if (typeof msg.selectedTargetKey === 'string' && Object.hasOwn(PRESET_TARGETS, msg.selectedTargetKey)) {
         selectedTargetKey = msg.selectedTargetKey;
       }
       // If the active custom target was removed, fall back cleanly to Google
@@ -758,18 +868,18 @@ async function processMessage(msg) {
       }
       if (typeof msg.pauseAfterSleep === 'boolean') pauseAfterSleep = msg.pauseAfterSleep;
 
-      await persistState();
+      await persistSettingsState();
 
       if (isRunning && (targetChanged || intervalChanged || msg.forceRestart)) {
         await startPingerLoop({ resetSession: targetChanged || Boolean(msg.forceRestart) });
       }
-      return { status: 'ok', customUrl1, customUrl2, customUrl3, selectedTargetKey };
+      return { status: 'ok', customUrl1, customUrl2, customUrl3, selectedTargetKey, startupBehavior, pauseAfterSleep };
     }
 
     case 'CLEAR_LOGS':
       stateEpoch++;
       logs = [];
-      await persistState();
+      await persistRuntimeState();
       return { status: 'ok' };
 
     case 'CLEAR_CUSTOM_URLS': {
@@ -780,7 +890,7 @@ async function processMessage(msg) {
       if (wasOnCustom) {
         selectedTargetKey = 'google';
       }
-      await persistState();
+      await persistSettingsState();
       if (isRunning && wasOnCustom) {
         await startPingerLoop({ resetSession: true });
       }
@@ -794,7 +904,7 @@ async function processMessage(msg) {
       consecutiveDrops = 0;
       logs = [];
       lastPauseReason = null;
-      await persistState();
+      await persistRuntimeState();
       return { status: 'ok' };
 
     case 'FULL_RESET':
@@ -812,7 +922,7 @@ async function processMessage(msg) {
       startupBehavior = 'ask';
       pauseAfterSleep = true;
       lastPauseReason = null;
-      await persistState();
+      await persistAllState();
       return { status: 'ok' };
 
     default:

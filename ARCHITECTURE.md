@@ -1,6 +1,6 @@
 # Cadence Architecture
 
-Technical architecture of **Cadence** (`v1.0.0`), a zero-permission Manifest V3 browser extension built for Sri Lankan networks to keep mobile and broadband links awake, detect idle/sleep transitions safely, and visualize live latency with 100% offline assets.
+Technical architecture of **Cadence** (`v1.0.1`), a zero-permission Manifest V3 browser extension built for Sri Lankan networks to keep mobile and broadband links awake, detect idle/sleep transitions safely, and visualize live latency with 100% offline assets.
 
 ---
 
@@ -75,7 +75,7 @@ flowchart LR
 
     Queue --> Engine
     Guards --> Engine
-    Engine -- "persistState()" --> Local
+    Engine -- "persistRuntimeState()" --> Local
     Guards <--> Session
     Engine --> Badge
     Engine -- "HEAD probe (4s AbortController)" --> Net
@@ -151,11 +151,11 @@ stateDiagram-v2
 ### 5.1 Fresh Session Startup (`startupBehavior`)
 
 On a fresh browser launch or extension reload, `chrome.storage.session` is empty (`!session.sessionStarted`):
-- **`ask` *(default)*:** Stops the loop cleanly, records `lastPauseReason.type = 'startup'`, and displays a persistent desktop notification (`Turn on` / `Keep off`).
+- **`ask` *(default)*:** Stops the loop cleanly, records `lastPauseReason.type = 'startup'`, and displays a desktop notification (`Turn on` / `Keep off`) that auto-dismisses after `5s` (`PROMPT_AUTO_DISMISS_MS`) if ignored.
 - **`auto`:** Automatically starts keeping the active target warm (if `getActiveUrl()` is valid).
 - **`off`:** Stays silently paused without prompting.
 
-Legacy `promptOnStartup` booleans are migrated gracefully to `'ask'` or `'off'` on read.
+Legacy `promptOnStartup` booleans are migrated gracefully to `'ask'` or `'off'` on read and removed from storage. User preferences (`startupBehavior`, `pauseAfterSleep`, `pingInterval`, target, custom URLs) are written directly to `chrome.storage.local` from `popup.js` and never overwritten by routine background runtime ticks (`persistRuntimeState()`).
 
 ### 5.2 Brave Background-Tray Window Guardrail
 

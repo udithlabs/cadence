@@ -1,7 +1,7 @@
 // Cadence — Calm, Privacy-First Popup Controller
 // Zero external calls, zero IP lookups, zero ads, full keyboard & Light/Dark parity.
 
-const TARGET_LABELS = {
+const TARGET_LABELS = Object.assign(Object.create(null), {
   google: 'Google',
   hutch: 'Hutch',
   dialog: 'Dialog',
@@ -13,7 +13,7 @@ const TARGET_LABELS = {
   custom1: 'Custom 1',
   custom2: 'Custom 2',
   custom3: 'Custom 3'
-};
+});
 
 // Elements — Header & Navigation
 const rootEl = document.documentElement;
@@ -159,6 +159,17 @@ function syncStateFromStorage() {
       requestAnimationFrame(() => rootEl.classList.remove('is-hydrating'));
     }
   });
+}
+
+// Persist user preferences directly to chrome.storage.local immediately so
+// choices survive instant popup close, SW sleep/restart, and browser restarts.
+function persistLocalPrefs(patch) {
+  try {
+    chrome.storage.local.set(patch, () => { void chrome.runtime.lastError; });
+    if ('startupBehavior' in patch) {
+      chrome.storage.local.remove?.('promptOnStartup', () => { void chrome.runtime.lastError; });
+    }
+  } catch (_) {}
 }
 
 function sendMsg(payload, onOk) {
@@ -831,11 +842,11 @@ function renderCustomTargets() {
   customTargetsList.appendChild(frag);
 }
 
-const STARTUP_MODE_COPY = {
+const STARTUP_MODE_COPY = Object.assign(Object.create(null), {
   auto: 'Starts keeping your target active automatically on launch.',
   ask: 'Starts paused on launch and asks before sending checks.',
   off: 'Always starts paused silently until you turn it on.'
-};
+});
 
 function renderControls() {
   syncTargetDropdownCustomOptions();
@@ -1385,7 +1396,8 @@ function commitTargetSelection(chosen) {
   }
   renderControls();
   renderMonitorStatus();
-  sendSettingsUpdate();
+  persistLocalPrefs({ selectedTargetKey: chosen });
+  sendSettingsUpdate({ targetChanged: true });
 }
 
 networkSelect.addEventListener('pointerdown', () => {
@@ -1480,6 +1492,11 @@ function addCustomTarget() {
 
   renderControls();
   renderMonitorStatus();
+  persistLocalPrefs({
+    customUrl1: state.customUrl1,
+    customUrl2: state.customUrl2,
+    customUrl3: state.customUrl3
+  });
   sendSettingsUpdate();
 }
 
@@ -1496,7 +1513,13 @@ function removeCustomTarget(slotKey) {
   clearUrlFeedback();
   renderControls();
   renderMonitorStatus();
-  sendSettingsUpdate({ forceRestart: wasActive && state.isRunning });
+  persistLocalPrefs({
+    customUrl1: state.customUrl1,
+    customUrl2: state.customUrl2,
+    customUrl3: state.customUrl3,
+    selectedTargetKey: state.selectedTargetKey
+  });
+  sendSettingsUpdate({ targetChanged: wasActive, forceRestart: wasActive && state.isRunning });
 }
 
 saveUrlBtn.addEventListener('click', addCustomTarget);
@@ -1513,7 +1536,8 @@ wireRadioGroupKeyboard(cadenceButtons, (btn) => {
   state.pingInterval = val;
   renderControls();
   renderMonitorStatus();
-  sendSettingsUpdate();
+  persistLocalPrefs({ pingInterval: val });
+  sendSettingsUpdate({ intervalChanged: true });
 });
 
 quickClearBtn.addEventListener('click', () => {
@@ -1547,15 +1571,17 @@ copyLogBtn.addEventListener('click', () => {
 
 wireRadioGroupKeyboard(startupOptions, (btn) => {
   const mode = btn.dataset.startupChoice;
-  if (!STARTUP_MODE_COPY[mode] || mode === state.startupBehavior) return;
+  if (!STARTUP_MODE_COPY[mode]) return;
   state.startupBehavior = mode;
   renderControls();
   renderMonitorStatus();
+  persistLocalPrefs({ startupBehavior: mode });
   sendSettingsUpdate();
 });
 
 prefSleepPause.addEventListener('change', () => {
   state.pauseAfterSleep = prefSleepPause.checked;
+  persistLocalPrefs({ pauseAfterSleep: state.pauseAfterSleep });
   sendSettingsUpdate();
 });
 
@@ -1592,6 +1618,12 @@ btnClearUrls.addEventListener('click', () => {
     state.selectedTargetKey = 'google';
   }
   clearUrlFeedback();
+  persistLocalPrefs({
+    customUrl1: '',
+    customUrl2: '',
+    customUrl3: '',
+    selectedTargetKey: state.selectedTargetKey
+  });
   sendMsg({ type: 'CLEAR_CUSTOM_URLS' });
   renderAll(false);
   flashActionMeta(btnClearUrls, 'Cleared');

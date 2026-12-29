@@ -58,7 +58,7 @@ Privacy isn’t a toggle in Cadence—it’s enforced at the Manifest V3 boundar
 
 ## Installation (Brave / Chrome / Edge)
 
-1. Download **`Cadence-v1.0.0.zip`** from the [Releases](https://github.com/udithlabs/cadence/releases/latest) page and extract it to a permanent folder.
+1. Download **`Cadence-v1.0.1.zip`** from the [Releases](https://github.com/udithlabs/cadence/releases/latest) page and extract it to a permanent folder.
 2. Open `brave://extensions` (or `chrome://extensions`).
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the extracted `Cadence` folder.
