@@ -31,16 +31,26 @@ const PRESET_TARGETS = Object.assign(Object.create(null), {
   mobitel: { name: 'Mobitel', host: 'mas.mobitel.lk', url: 'https://mas.mobitel.lk' },
   airtel: { name: 'Airtel', host: 'my.airtel.lk', url: 'https://my.airtel.lk' },
   slt: { name: 'SLT Broadband', host: 'myslt.slt.lk', url: 'https://myslt.slt.lk' },
-  cloudflare: { name: 'Cloudflare', host: '1.1.1.1', url: 'https://1.1.1.1' },
+  cloudflare: { name: 'Cloudflare', host: 'cp.cloudflare.com', url: 'https://cp.cloudflare.com/generate_204' },
   quad9: { name: 'Quad9', host: '9.9.9.9', url: 'https://9.9.9.9' },
   custom1: { name: 'Custom 1', isCustom: true },
   custom2: { name: 'Custom 2', isCustom: true },
   custom3: { name: 'Custom 3', isCustom: true }
 });
 
+const SL_ISP_KEYS = ['airtel', 'dialog', 'hutch', 'mobitel', 'slt'];
+const DEFAULT_ENABLED_ISPS = ['hutch'];
+
+function sanitizeEnabledIsps(raw) {
+  if (!Array.isArray(raw)) return [...DEFAULT_ENABLED_ISPS];
+  const allowed = new Set(raw.filter((k) => typeof k === 'string' && SL_ISP_KEYS.includes(k)));
+  return SL_ISP_KEYS.filter((k) => allowed.has(k));
+}
+
 let isRunning = false;
 let pingInterval = 15;
 let selectedTargetKey = 'google';
+let enabledIsps = [...DEFAULT_ENABLED_ISPS];
 let customUrl1 = '';
 let customUrl2 = '';
 let customUrl3 = '';
@@ -61,6 +71,7 @@ let promptDismissTimerId = null;
 let promptGeneration = 0;
 let promptActive = false;
 let activePingController = null;
+let activePingGen = 0;
 let pingRunGeneration = 0;
 let stateEpoch = 0;
 let offscreenQueue = Promise.resolve();
@@ -236,17 +247,31 @@ function queueOffscreenOp(fn) {
   return offscreenQueue;
 }
 
+async function hasOffscreenDocument() {
+  if (typeof chrome.runtime.getContexts === 'function') {
+    const contexts = await chrome.runtime.getContexts({
+      contextTypes: ['OFFSCREEN_DOCUMENT'],
+      documentUrls: [chrome.runtime.getURL('offscreen.html')]
+    });
+    return contexts.length > 0;
+  }
+  if (typeof chrome.offscreen?.hasDocument === 'function') {
+    return await chrome.offscreen.hasDocument();
+  }
+  return false;
+}
+
 function ensureOffscreen() {
   return queueOffscreenOp(async () => {
     if (!isRunning) return;
     try {
-      if (await chrome.offscreen.hasDocument()) return;
+      if (await hasOffscreenDocument()) return;
       await chrome.offscreen.createDocument({
         url: 'offscreen.html',
         reasons: ['LOCAL_STORAGE'],
         justification: 'Maintain continuous sub-minute keep-alive ping timing while active'
       });
-      if (!isRunning && (await chrome.offscreen.hasDocument())) {
+      if (!isRunning && (await hasOffscreenDocument())) {
         await chrome.offscreen.closeDocument();
       }
     } catch (_) {}
@@ -256,7 +281,7 @@ function ensureOffscreen() {
 function closeOffscreen() {
   return queueOffscreenOp(async () => {
     try {
-      if (await chrome.offscreen.hasDocument()) {
+      if (await hasOffscreenDocument()) {
         await chrome.offscreen.closeDocument();
       }
     } catch (_) {}
@@ -308,6 +333,7 @@ async function persistSettingsState(extra = {}) {
   await chrome.storage.local.set({
     pingInterval,
     selectedTargetKey,
+    enabledIsps,
     customUrl1,
     customUrl2,
     customUrl3,
@@ -323,6 +349,7 @@ async function persistAllState(extra = {}) {
     isRunning,
     pingInterval,
     selectedTargetKey,
+    enabledIsps,
     customUrl1,
     customUrl2,
     customUrl3,
@@ -419,6 +446,7 @@ async function stopPingerLoop(pauseReason = null) {
 
   clearPromptNotification();
   await persistRuntimeState();
+  return myGen;
 }
 
 async function pauseAfterGap(gapMs, isClockJump = false) {
@@ -428,11 +456,13 @@ async function pauseAfterGap(gapMs, isClockJump = false) {
   const gapLabel = formatDuration(Math.abs(gapMs));
   const pauseInfo = {
     type: 'sleep',
-    gapLabel: isClockJump ? `clock shift (${gapLabel})` : gapLabel,
+    gapLabel,
+    isClockJump: Boolean(isClockJump),
     timestamp: Date.now()
   };
 
-  await stopPingerLoop(pauseInfo);
+  const stopGen = await stopPingerLoop(pauseInfo);
+  if (isRunning || stopGen !== pingRunGeneration) return;
 
   const logMsg = isClockJump
     ? `Paused after ${gapLabel} backward clock change — verify network`
@@ -447,6 +477,7 @@ async function pauseAfterGap(gapMs, isClockJump = false) {
     latency: null,
     timestamp: Date.now()
   });
+  if (isRunning || stopGen !== pingRunGeneration) return;
 
   const promptMsg = isClockJump
     ? `System clock shifted back by ${gapLabel}. Resume keeping ${getActiveTargetLabel()} active?`
@@ -485,7 +516,7 @@ function scheduleNextPing(delayMs, gen = pingRunGeneration) {
 
 async function performPing(gen = pingRunGeneration) {
   if (!isRunning || gen !== pingRunGeneration) return;
-  if (activePingController) return;
+  if (activePingGen === gen || activePingController) return;
 
   const targetUrl = getActiveUrl();
   if (!targetUrl) {
@@ -493,91 +524,98 @@ async function performPing(gen = pingRunGeneration) {
     return;
   }
 
-  const targetName = getActiveTargetLabel();
-  const startTime = performance.now();
-  const timeStr = timeNow();
-  const myEpoch = stateEpoch;
-
-  let success = false;
-  let latencyMs = null;
-  let message = '';
-
-  const controller = new AbortController();
-  activePingController = controller;
-  let timedOut = false;
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, PING_TIMEOUT_MS);
-
+  activePingGen = gen;
   try {
-    // Note: Do NOT pass redirect: 'manual' with mode: 'no-cors' — Chromium throws
-    // TypeError: Failed to fetch on every cross-origin no-cors request with manual redirects.
-    await fetch(targetUrl, {
-      method: 'HEAD',
-      mode: 'no-cors',
-      cache: 'no-store',
-      credentials: 'omit',
-      referrerPolicy: 'no-referrer',
-      signal: controller.signal
-    });
+    const targetName = getActiveTargetLabel();
+    const startTime = performance.now();
+    const timeStr = timeNow();
+    const myEpoch = stateEpoch;
 
-    latencyMs = Math.max(1, Math.round(performance.now() - startTime));
-    success = true;
-    message = 'Steady';
-  } catch (_) {
-    success = false;
-    message = timedOut ? 'Timed out' : 'Connection dropped';
+    let success = false;
+    let latencyMs = null;
+    let message = '';
+
+    const controller = new AbortController();
+    activePingController = controller;
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, PING_TIMEOUT_MS);
+
+    try {
+      // Note: Do NOT pass redirect: 'manual' with mode: 'no-cors' — Chromium throws
+      // TypeError: Failed to fetch on every cross-origin no-cors request with manual redirects.
+      await fetch(targetUrl, {
+        method: 'HEAD',
+        mode: 'no-cors',
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal
+      });
+
+      latencyMs = Math.max(1, Math.round(performance.now() - startTime));
+      success = true;
+      message = 'Steady';
+    } catch (_) {
+      success = false;
+      message = timedOut ? 'Timed out' : 'Connection dropped';
+    } finally {
+      clearTimeout(timeout);
+      if (activePingController === controller) {
+        activePingController = null;
+      }
+    }
+
+    // Discard stale result if user stopped, paused, reset stats, or restarted mid-flight
+    if (!isRunning || gen !== pingRunGeneration) return;
+
+    // CRITICAL: Check for laptop sleep that occurred mid-flight BEFORE overwriting lastTick!
+    if (await checkSleepGap()) return;
+
+    // Catch short mid-fetch OS sleep/suspend (<60s staleGapMs) that stretched a 4s-capped fetch
+    if (success && latencyMs > PING_TIMEOUT_MS + 3000) {
+      if (pauseAfterSleep) {
+        await pauseAfterGap(latencyMs, false);
+      }
+      return;
+    }
+
+    if (!isRunning || gen !== pingRunGeneration || myEpoch !== stateEpoch) return;
+
+    if (success) {
+      sentCount++;
+      consecutiveDrops = 0;
+      updateBadge(true, false, latencyMs);
+    } else {
+      dropCount++;
+      consecutiveDrops++;
+      updateBadge(true, true);
+    }
+
+    await markTick();
+
+    // Re-check epoch/generation after await markTick() before writing log
+    if (!isRunning || gen !== pingRunGeneration || myEpoch !== stateEpoch) return;
+
+    const logEntry = {
+      time: timeStr,
+      targetName,
+      message,
+      success,
+      kind: success ? 'ok' : 'drop',
+      latency: latencyMs,
+      timestamp: Date.now()
+    };
+
+    // pushLog calls chrome.storage.local.set(), which resets the MV3 SW idle timer natively
+    await pushLog(logEntry);
   } finally {
-    clearTimeout(timeout);
-    if (activePingController === controller) {
-      activePingController = null;
+    if (activePingGen === gen) {
+      activePingGen = 0;
     }
   }
-
-  // Discard stale result if user stopped, paused, reset stats, or restarted mid-flight
-  if (!isRunning || gen !== pingRunGeneration) return;
-
-  // CRITICAL: Check for laptop sleep that occurred mid-flight BEFORE overwriting lastTick!
-  if (await checkSleepGap()) return;
-
-  // Catch short mid-fetch OS sleep/suspend (<60s staleGapMs) that stretched a 4s-capped fetch
-  if (success && latencyMs > PING_TIMEOUT_MS + 3000) {
-    if (pauseAfterSleep) {
-      await pauseAfterGap(latencyMs, false);
-    }
-    return;
-  }
-
-  if (!isRunning || gen !== pingRunGeneration || myEpoch !== stateEpoch) return;
-
-  if (success) {
-    sentCount++;
-    consecutiveDrops = 0;
-    updateBadge(true, false, latencyMs);
-  } else {
-    dropCount++;
-    consecutiveDrops++;
-    updateBadge(true, true);
-  }
-
-  await markTick();
-
-  // Re-check epoch/generation after await markTick() before writing log
-  if (!isRunning || gen !== pingRunGeneration || myEpoch !== stateEpoch) return;
-
-  const logEntry = {
-    time: timeStr,
-    targetName,
-    message,
-    success,
-    kind: success ? 'ok' : 'drop',
-    latency: latencyMs,
-    timestamp: Date.now()
-  };
-
-  // pushLog calls chrome.storage.local.set(), which resets the MV3 SW idle timer natively
-  await pushLog(logEntry);
 }
 
 async function init() {
@@ -587,6 +625,7 @@ async function init() {
         'isRunning',
         'pingInterval',
         'selectedTargetKey',
+        'enabledIsps',
         'customUrl1',
         'customUrl2',
         'customUrl3',
@@ -609,6 +648,18 @@ async function init() {
     }
     if (typeof saved.selectedTargetKey === 'string' && Object.hasOwn(PRESET_TARGETS, saved.selectedTargetKey)) {
       selectedTargetKey = saved.selectedTargetKey;
+    }
+    if (Array.isArray(saved.enabledIsps)) {
+      enabledIsps = sanitizeEnabledIsps(saved.enabledIsps);
+    } else {
+      // Smooth upgrade migration: default to Hutch, plus keep user's currently active SL ISP if any
+      const migrated = new Set(DEFAULT_ENABLED_ISPS);
+      if (SL_ISP_KEYS.includes(selectedTargetKey)) migrated.add(selectedTargetKey);
+      enabledIsps = SL_ISP_KEYS.filter((k) => migrated.has(k));
+      await quiet(chrome.storage.local.set({ enabledIsps }));
+    }
+    if (SL_ISP_KEYS.includes(selectedTargetKey) && !enabledIsps.includes(selectedTargetKey)) {
+      selectedTargetKey = 'google';
     }
     if (typeof saved.customUrl1 === 'string') customUrl1 = sanitizeUrl(saved.customUrl1);
     if (typeof saved.customUrl2 === 'string') customUrl2 = sanitizeUrl(saved.customUrl2);
@@ -736,6 +787,9 @@ chrome.storage.onChanged?.addListener((changes, area) => {
   if (changes.customUrl3 && typeof changes.customUrl3.newValue === 'string') {
     customUrl3 = sanitizeUrl(changes.customUrl3.newValue);
   }
+  if (changes.enabledIsps && Array.isArray(changes.enabledIsps.newValue)) {
+    enabledIsps = sanitizeEnabledIsps(changes.enabledIsps.newValue);
+  }
   if (changes.selectedTargetKey) {
     const nextKey = changes.selectedTargetKey.newValue;
     if (typeof nextKey === 'string' && Object.hasOwn(PRESET_TARGETS, nextKey)) {
@@ -802,8 +856,12 @@ chrome.alarms.onAlarm.addListener(safely(async (alarm) => {
   if (!isRunning || myGen !== pingRunGeneration) return;
 
   const now = Date.now();
-  // Fire if due (with 2s tolerance so 30s/60s cadences never skip a cycle when offscreen dies)
+  // Fire if due (with 2s tolerance so 30s/60s cadences never skip a cycle when offscreen dies),
+  // canceling any overlapping timer and skipping if a ping for this generation is already in flight.
+  if (activePingGen === myGen) return;
   if (!lastTick || (now - lastTick) >= (pingInterval * 1000) - 2000) {
+    clearTimeout(pingTimeoutId);
+    pingTimeoutId = null;
     await performPing(myGen);
     if (isRunning && myGen === pingRunGeneration) {
       scheduleNextPing(undefined, myGen);
@@ -844,13 +902,20 @@ async function processMessage(msg) {
       let targetChanged = Boolean(msg.targetChanged) || Boolean(msg.selectedTargetKey && msg.selectedTargetKey !== selectedTargetKey);
       const intervalChanged = Boolean(msg.intervalChanged) || Boolean(msg.pingInterval && Number(msg.pingInterval) !== pingInterval);
 
+      if (Array.isArray(msg.enabledIsps)) {
+        enabledIsps = sanitizeEnabledIsps(msg.enabledIsps);
+      }
       if (msg.customUrl1 !== undefined) customUrl1 = sanitizeUrl(msg.customUrl1);
       if (msg.customUrl2 !== undefined) customUrl2 = sanitizeUrl(msg.customUrl2);
       if (msg.customUrl3 !== undefined) customUrl3 = sanitizeUrl(msg.customUrl3);
       if (typeof msg.selectedTargetKey === 'string' && Object.hasOwn(PRESET_TARGETS, msg.selectedTargetKey)) {
         selectedTargetKey = msg.selectedTargetKey;
       }
-      // If the active custom target was removed, fall back cleanly to Google
+      // If the active ISP was toggled off or active custom target was removed, fall back cleanly to Google
+      if (SL_ISP_KEYS.includes(selectedTargetKey) && !enabledIsps.includes(selectedTargetKey)) {
+        selectedTargetKey = 'google';
+        targetChanged = true;
+      }
       if (selectedTargetKey.startsWith('custom') && !getActiveUrl()) {
         selectedTargetKey = 'google';
         targetChanged = true;
@@ -873,7 +938,7 @@ async function processMessage(msg) {
       if (isRunning && (targetChanged || intervalChanged || msg.forceRestart)) {
         await startPingerLoop({ resetSession: targetChanged || Boolean(msg.forceRestart) });
       }
-      return { status: 'ok', customUrl1, customUrl2, customUrl3, selectedTargetKey, startupBehavior, pauseAfterSleep };
+      return { status: 'ok', customUrl1, customUrl2, customUrl3, selectedTargetKey, enabledIsps, startupBehavior, pauseAfterSleep };
     }
 
     case 'CLEAR_LOGS':
@@ -883,7 +948,7 @@ async function processMessage(msg) {
       return { status: 'ok' };
 
     case 'CLEAR_CUSTOM_URLS': {
-      const wasOnCustom = selectedTargetKey.startsWith('custom');
+      const wasOnCustom = Boolean(msg.wasOnCustom) || selectedTargetKey.startsWith('custom');
       customUrl1 = '';
       customUrl2 = '';
       customUrl3 = '';
@@ -904,6 +969,9 @@ async function processMessage(msg) {
       consecutiveDrops = 0;
       logs = [];
       lastPauseReason = null;
+      if (!isRunning) {
+        updateBadge(false);
+      }
       await persistRuntimeState();
       return { status: 'ok' };
 
@@ -918,6 +986,7 @@ async function processMessage(msg) {
       customUrl2 = '';
       customUrl3 = '';
       selectedTargetKey = 'google';
+      enabledIsps = [...DEFAULT_ENABLED_ISPS];
       pingInterval = 15;
       startupBehavior = 'ask';
       pauseAfterSleep = true;

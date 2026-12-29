@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
+  "minimum_chrome_version": "120",
   "name": "Cadence",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Calm, privacy-first network keep-alive with startup and sleep guardrails. Zero ads, zero tracking, zero site permissions.",
   "permissions": [
     "storage",

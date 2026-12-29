@@ -1,13 +1,13 @@
 # Cadence Architecture
 
-Technical architecture of **Cadence** (`v1.0.1`), a zero-permission Manifest V3 browser extension built for Sri Lankan networks to keep mobile and broadband links awake, detect idle/sleep transitions safely, and visualize live latency with 100% offline assets.
+Technical architecture of **Cadence** (`v1.0.2`), a zero-permission Manifest V3 browser extension built for Sri Lankan networks to keep mobile and broadband links awake, detect idle/sleep transitions safely, and visualize live latency with 100% offline assets.
 
 ---
 
 ## 1. Design Principles
 
 - **Privacy enforced at the manifest boundary:** Zero `host_permissions`, zero optional host permissions, no remote update channel, and a strict `'self'` Content Security Policy. The browser itself prevents Cadence from inspecting tabs, cookies, or page content.
-- **Zero-trust lifecycle guardrails:** Fresh browser sessions, closed window states (Brave tray background mode), laptop sleep, mid-flight OS suspends, and backward NTP/DST clock shifts are all treated as potential network changes.
+- **Zero-trust lifecycle guardrails:** Fresh browser sessions, closed window states (Brave tray background mode), laptop sleep, mid-flight OS suspends, and backward UTC clock shifts (e.g., NTP adjustments) are treated as potential network changes.
 - **Deterministic async state:** Every state mutation, offscreen document lifecycle transition, and network probe is guarded by serialization queues and monotonic generation/epoch counters.
 - **Zero idle GPU overhead:** All UI assets are self-hosted and rendered with zero continuous animations (`0` idle FPS), ensuring opening the popup never interferes with hardware-decoded video playback.
 
@@ -167,7 +167,7 @@ When Brave's *"Continue running background apps when Brave is closed"* setting i
 
 When `pauseAfterSleep` is enabled, `checkSleepGap()` evaluates `gap = Date.now() - lastTick` against two thresholds:
 - **Forward idle/sleep threshold:** `staleGapMs() = min(max(pingInterval * 2 + 15, 60), 135) * 1000` (`60s` for 5–15s intervals, `75s` for 30s, `135s` for 60s).
-- **Backward clock shift:** `BACKWARD_CLOCK_JUMP_MS = -5000` catches backward NTP or DST adjustments that would otherwise yield a negative `gap` and silently bypass sleep detection.
+- **Backward clock shift:** `BACKWARD_CLOCK_JUMP_MS = -5000` catches backward UTC clock jumps (e.g., NTP adjustments; DST does not shift UTC `Date.now()`) that would otherwise yield a negative `gap` and silently bypass sleep detection.
 
 Guard checks execute at **four** points:
 1. Mid-session worker wakeup (`init()`).
@@ -197,6 +197,7 @@ On a sleep pause, Cadence closes the offscreen document, appends a `kind: 'pause
 | `isRunning` | `boolean` | `false` | Active keep-alive loop state. |
 | `pingInterval` | `number` | `15` | Cadence in seconds (`5`, `10`, `15`, `30`, `60`). |
 | `selectedTargetKey` | `string` | `'google'` | Preset key (`airtel`, `dialog`, `hutch`, `mobitel`, `slt`, `google`, `cloudflare`, `quad9`) or custom slot (`custom1`–`custom3`). |
+| `enabledIsps` | `Array<string>` | `['hutch']` | Enabled Sri Lankan ISP presets shown in the Target dropdown (individually toggleable in Settings). |
 | `customUrl1`..`3` | `string` | `''` | Sanitized custom `http://` or `https://` target URLs. |
 | `startupBehavior` | `string` | `'ask'` | Fresh-session mode: `'auto'`, `'ask'`, or `'off'`. |
 | `pauseAfterSleep` | `boolean` | `true` | Enable sleep, short-suspend, and clock-jump guardrail. |
@@ -204,7 +205,7 @@ On a sleep pause, Cadence closes the offscreen document, appends a `kind: 'pause
 | `dropCount` | `number` | `0` | Total timed-out or failed probes. |
 | `consecutiveDrops` | `number` | `0` | Current unbroken streak of dropped probes (drives `ERR` badge and drop banner). |
 | `sessionStartedAt` | `number \| null` | `null` | Epoch ms timestamp when current active session began. |
-| `lastPauseReason` | `object \| null` | `null` | `{ type: 'sleep' \| 'startup', gapLabel?, timestamp }`. |
+| `lastPauseReason` | `object \| null` | `null` | `{ type: 'sleep' \| 'startup', gapLabel?, isClockJump?, timestamp }`. |
 | `logs` | `Array<LogEntry>` | `[]` | Most-recent-first ring buffer capped at `MAX_LOGS = 60` entries (`{ time, targetName, message, success, kind, latency, timestamp }`). |
 | `themePreference` | `string` | `'auto'` | UI theme mode: `'auto'`, `'light'`, or `'dark'`. |
 | `colorPalette` | `string` | `'lapis'` | Active world: `'lapis'`, `'underglow'`, `'pine'`, or `'spruce'`. Synced to toolbar badge color. |
@@ -260,7 +261,7 @@ All popup-to-background messages are routed through `sendMsg()` in `popup.js` (w
   - Splits smooth cubic bezier curves and gradient area fills into contiguous segments across dropped checks—missed pings render as crimson diamonds on the baseline rather than plunging the curve to `0 ms`.
   - Draws a dashed session-average reference line and right-aligned formatted ticks (`ms` or `s`).
   - Pins pointer and keyboard (`ArrowLeft` / `ArrowRight` / `Esc`) inspection by stable `hoveredTimestamp` so live pings scrolling the 28-sample window never jump the reticle onto a different reading.
-- **Statistics:** Stability percentage uses `Math.floor((sent / total) * 100)` so `199/200` accurately displays `99%` instead of rounding to `100%`. Overhead is estimated at `~0.5 KB` per check.
+- **Statistics:** Stability percentage uses `Math.floor((sent / total) * 100)` so `199/200` accurately displays `99%` instead of rounding to `100%`. Counters (`Steady`, `Drops`) accumulate locally across sessions until cleared. Rough data overhead is estimated at `~0.5 KB` per check (excluding TLS handshakes and any redirects on custom targets).
 
 ### 9.4 Accessibility & Input Safeguards
 
@@ -280,5 +281,5 @@ All popup-to-background messages are routed through `sendMsg()` in `popup.js` (w
 | **Content Security Policy** | `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https: http:; object-src 'none'; base-uri 'none';` |
 | **Self-hosted assets** | All 12 `.woff2` fonts (`fonts/`), icons, and `grain.png` are bundled locally. Zero CDN calls, zero inline script handlers, zero remote images. |
 | **URL sanitization** | Both `sanitizeUrl()` (`background.js`) and `validateUrl()` (`popup.js`) enforce `http:`/`https:` schemes only, reject explicit non-HTTP schemes (`javascript:`, `file:`, `chrome:`, etc.), reject embedded `username:password@` credentials, reject malformed dot/empty hostnames, and disambiguate same-host custom URLs by path in labels. |
-| **Outbound traffic hygiene** | Only contacts the single active target selected by the user; every request sets `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, and `cache: 'no-store'`. |
+| **Outbound traffic hygiene** | Only initiates requests to the single active target selected by the user (`credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, `cache: 'no-store'`). Built-in presets avoid redirects where possible (including Cloudflare's direct `204` probe); custom URLs follow HTTP redirects because Chromium rejects `redirect: 'manual'` with cross-origin `no-cors`. |
 | **DOM safety** | All dynamic log text, target labels, custom URLs, and SVG nodes are inserted via `textContent` and `createElement` / `createElementNS` — never interpolating untrusted strings into `innerHTML`. |

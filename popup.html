@@ -256,11 +256,7 @@
             <label for="network-select" class="control-label">Target</label>
             <div class="select-wrap">
               <select id="network-select" class="quiet-select">
-                <option value="airtel">Airtel</option>
-                <option value="dialog">Dialog</option>
                 <option value="hutch">Hutch</option>
-                <option value="mobitel">Mobitel</option>
-                <option value="slt">SLT Broadband</option>
                 <option value="google">Google</option>
                 <option value="cloudflare">Cloudflare</option>
                 <option value="quad9">Quad9</option>
@@ -316,7 +312,7 @@
         <div class="surface-card ledger-card">
           <div class="ledger-row">
             <div class="ledger-cell">
-              <span class="ledger-label">Sent</span>
+              <span class="ledger-label">Steady</span>
               <span id="stat-sent" class="ledger-value">0</span>
             </div>
             <div class="ledger-cell">
@@ -347,10 +343,10 @@
           <p id="traffic-estimate" class="ledger-note">Estimated overhead: 0.0 KB</p>
         </div>
 
-        <!-- Elevated Full Session Log -->
+        <!-- Elevated Full Activity Log -->
         <div class="surface-card activity-section activity-section-history">
           <div class="section-bar">
-            <h2 class="section-heading">Session log</h2>
+            <h2 class="section-heading">Activity log</h2>
             <button id="copy-log-btn" class="text-btn" type="button">Copy</button>
           </div>
           <div id="full-log-list" class="log-list">
@@ -483,13 +479,44 @@
           <label class="toggle-row" for="pref-sleep-pause">
             <span class="toggle-copy">
               <span class="toggle-title">Pause after laptop sleep</span>
-              <span class="toggle-desc">Automatically pauses after idle gaps so you never ping on the wrong network.</span>
+              <span class="toggle-desc">Automatically pauses after laptop sleep or backward clock shifts.</span>
             </span>
             <span class="switch-wrap">
               <input id="pref-sleep-pause" type="checkbox" class="switch-input" checked>
               <span class="switch-track" aria-hidden="true"></span>
             </span>
           </label>
+        </div>
+
+        <!-- Sri Lankan ISP Presets -->
+        <div class="surface-card settings-card">
+          <div class="settings-card-head">
+            <h3 class="settings-heading">Sri Lankan networks</h3>
+            <span id="isp-count-badge" class="settings-count">1 / 5</span>
+          </div>
+          <p class="settings-copy">Choose which local ISPs appear in the Target menu.</p>
+          <div class="isp-toggle-grid" role="group" aria-label="Sri Lankan ISP presets">
+            <button class="isp-chip" type="button" role="switch" aria-checked="false" data-isp-key="airtel">
+              <span class="isp-chip-indicator" aria-hidden="true"></span>
+              <span>Airtel</span>
+            </button>
+            <button class="isp-chip" type="button" role="switch" aria-checked="false" data-isp-key="dialog">
+              <span class="isp-chip-indicator" aria-hidden="true"></span>
+              <span>Dialog</span>
+            </button>
+            <button class="isp-chip active" type="button" role="switch" aria-checked="true" data-isp-key="hutch">
+              <span class="isp-chip-indicator" aria-hidden="true"></span>
+              <span>Hutch</span>
+            </button>
+            <button class="isp-chip" type="button" role="switch" aria-checked="false" data-isp-key="mobitel">
+              <span class="isp-chip-indicator" aria-hidden="true"></span>
+              <span>Mobitel</span>
+            </button>
+            <button class="isp-chip" type="button" role="switch" aria-checked="false" data-isp-key="slt">
+              <span class="isp-chip-indicator" aria-hidden="true"></span>
+              <span>SLT Broadband</span>
+            </button>
+          </div>
         </div>
 
         <!-- Custom Targets -->
@@ -562,8 +589,8 @@
           </div>
         </div>
 
-        <footer class="sheet-footer">
-          Cadence v1.0.1 &mdash; Offline local build
+        <footer id="sheet-footer" class="sheet-footer">
+          Cadence &mdash; Offline local build
         </footer>
       </div>
     </aside>

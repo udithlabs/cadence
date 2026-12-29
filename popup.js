@@ -78,6 +78,8 @@ const fontOptions = Array.from(document.querySelectorAll('.font-opt'));
 const startupOptions = Array.from(document.querySelectorAll('.startup-opt'));
 const startupBehaviorDesc = document.getElementById('startup-behavior-desc');
 const prefSleepPause = document.getElementById('pref-sleep-pause');
+const ispCountBadge = document.getElementById('isp-count-badge');
+const ispToggleChips = Array.from(document.querySelectorAll('.isp-chip'));
 const customCountBadge = document.getElementById('custom-count-badge');
 const customUrlInput = document.getElementById('custom-url-input');
 const saveUrlBtn = document.getElementById('save-url-btn');
@@ -87,12 +89,31 @@ const btnClearLogs = document.getElementById('btn-clear-logs');
 const btnClearUrls = document.getElementById('btn-clear-urls');
 const btnResetStats = document.getElementById('btn-reset-stats');
 const btnFullReset = document.getElementById('btn-full-reset');
+const sheetFooter = document.getElementById('sheet-footer');
+
+if (sheetFooter) {
+  try {
+    const ver = chrome.runtime.getManifest?.()?.version;
+    if (ver) sheetFooter.textContent = `Cadence v${ver} — Offline local build`;
+  } catch (_) {}
+}
+
+const SL_ISP_KEYS = ['airtel', 'dialog', 'hutch', 'mobitel', 'slt'];
+const GLOBAL_TARGET_KEYS = ['google', 'cloudflare', 'quad9'];
+const DEFAULT_ENABLED_ISPS = ['hutch'];
+
+function sanitizeEnabledIsps(raw) {
+  if (!Array.isArray(raw)) return [...DEFAULT_ENABLED_ISPS];
+  const allowed = new Set(raw.filter((k) => typeof k === 'string' && SL_ISP_KEYS.includes(k)));
+  return SL_ISP_KEYS.filter((k) => allowed.has(k));
+}
 
 // Default state (safe fallback if any storage key is removed)
 const DEFAULT_STATE = {
   isRunning: false,
   pingInterval: 15,
   selectedTargetKey: 'google',
+  enabledIsps: [...DEFAULT_ENABLED_ISPS],
   customUrl1: '',
   customUrl2: '',
   customUrl3: '',
@@ -110,7 +131,9 @@ const DEFAULT_STATE = {
 };
 
 const CUSTOM_SLOT_KEYS = ['custom1', 'custom2', 'custom3'];
-let state = { ...DEFAULT_STATE, logs: [] };
+let state = { ...DEFAULT_STATE, enabledIsps: [...DEFAULT_ENABLED_ISPS], logs: [] };
+let lastTargetDropdownSig = '';
+let lastCustomTargetsSig = '';
 let targetCommitTimer = null;
 let pendingTargetKey = null;
 let keyboardSelectingTarget = false;
@@ -141,11 +164,24 @@ function syncStateFromStorage() {
     if (chrome.runtime.lastError) return;
     Object.keys(DEFAULT_STATE).forEach((key) => {
       if (saved && saved[key] !== undefined) {
-        state[key] = key === 'logs'
-          ? (Array.isArray(saved.logs) ? saved.logs : [])
-          : saved[key];
+        if (key === 'logs') {
+          state.logs = Array.isArray(saved.logs) ? saved.logs : [];
+        } else if (key === 'enabledIsps') {
+          state.enabledIsps = sanitizeEnabledIsps(saved.enabledIsps);
+        } else {
+          state[key] = saved[key];
+        }
+      } else if (key === 'logs') {
+        state.logs = [];
+      } else if (key === 'enabledIsps') {
+        const migrated = new Set(DEFAULT_ENABLED_ISPS);
+        const curTarget = saved && saved.selectedTargetKey;
+        if (typeof curTarget === 'string' && SL_ISP_KEYS.includes(curTarget)) {
+          migrated.add(curTarget);
+        }
+        state.enabledIsps = SL_ISP_KEYS.filter((k) => migrated.has(k));
       } else {
-        state[key] = key === 'logs' ? [] : DEFAULT_STATE[key];
+        state[key] = DEFAULT_STATE[key];
       }
     });
     if (saved && !['auto', 'ask', 'off'].includes(saved.startupBehavior) && typeof saved.promptOnStartup === 'boolean') {
@@ -641,10 +677,15 @@ function renderMonitorStatus() {
   } else {
     stopUptimeTimer();
     if (isSleepPaused) {
+      const reason = state.lastPauseReason;
+      const isClock = Boolean(reason.isClockJump) || (typeof reason.gapLabel === 'string' && reason.gapLabel.startsWith('clock shift'));
+      const cleanGap = typeof reason.gapLabel === 'string' ? reason.gapLabel.replace(/^clock shift \((.+)\)$/, '$1') : 'a while';
       setHeroReadout(null, 'Paused');
-      stoneStateText.textContent = 'Sleep pause';
-      setHeadlineText('Paused after sleep');
-      statusSubline.textContent = `Stopped safely after ${state.lastPauseReason.gapLabel} idle`;
+      stoneStateText.textContent = isClock ? 'Clock shift' : 'Sleep pause';
+      setHeadlineText(isClock ? 'Paused after clock shift' : 'Paused after sleep');
+      statusSubline.textContent = isClock
+        ? `Stopped safely after ${cleanGap} clock shift`
+        : `Stopped safely after ${cleanGap} idle`;
     } else if (state.lastPauseReason && state.lastPauseReason.type === 'startup') {
       setHeroReadout(null, 'Standby');
       stoneStateText.textContent = 'New session';
@@ -664,8 +705,13 @@ function renderMonitorStatus() {
 
   // Inline Notice Banner
   if (isSleepPaused) {
+    const reason = state.lastPauseReason;
+    const isClock = Boolean(reason.isClockJump) || (typeof reason.gapLabel === 'string' && reason.gapLabel.startsWith('clock shift'));
+    const cleanGap = typeof reason.gapLabel === 'string' ? reason.gapLabel.replace(/^clock shift \((.+)\)$/, '$1') : 'a while';
     noticeBanner.classList.remove('hidden', 'is-error');
-    noticeText.textContent = `Paused after ${state.lastPauseReason.gapLabel} idle in case you switched networks.`;
+    noticeText.textContent = isClock
+      ? `System clock shifted back by ${cleanGap} — paused so you can verify your network.`
+      : `Paused after ${cleanGap} idle in case you switched networks.`;
     noticeResumeBtn.classList.remove('hidden');
   } else if (isDropState) {
     noticeBanner.classList.remove('hidden');
@@ -720,34 +766,61 @@ function setCustomUrlForKey(key, value) {
   else if (key === 'custom3') state.customUrl3 = value;
 }
 
-function syncTargetDropdownCustomOptions() {
-  const existingGroup = document.getElementById('custom-targets-optgroup');
-  const saved = getSavedCustomTargets();
-
-  if (saved.length === 0) {
-    if (existingGroup) existingGroup.remove();
-    return;
-  }
-
-  const group = existingGroup || document.createElement('optgroup');
-  group.id = 'custom-targets-optgroup';
-  group.label = 'Custom';
-  group.innerHTML = '';
-
-  saved
+function syncTargetDropdownOptions() {
+  const enabled = sanitizeEnabledIsps(state.enabledIsps);
+  const savedCustom = getSavedCustomTargets()
     .map((item) => ({ ...item, label: getFriendlyTargetName(item.key) }))
-    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
-    .forEach(({ key, url, label }) => {
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+
+  const nextSig = `${enabled.join(',')}|${savedCustom.map((c) => `${c.key}:${c.label}`).join(',')}`;
+  if (nextSig === lastTargetDropdownSig) return;
+  lastTargetDropdownSig = nextSig;
+
+  networkSelect.innerHTML = '';
+  const frag = document.createDocumentFragment();
+
+  enabled.forEach((key) => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = TARGET_LABELS[key] || key;
+    frag.appendChild(opt);
+  });
+
+  GLOBAL_TARGET_KEYS.forEach((key) => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = TARGET_LABELS[key] || key;
+    frag.appendChild(opt);
+  });
+
+  if (savedCustom.length > 0) {
+    const group = document.createElement('optgroup');
+    group.id = 'custom-targets-optgroup';
+    group.label = 'Custom';
+    savedCustom.forEach(({ key, url, label }) => {
       const opt = document.createElement('option');
       opt.value = key;
       opt.textContent = label;
       opt.title = url;
       group.appendChild(opt);
     });
-
-  if (!existingGroup) {
-    networkSelect.appendChild(group);
+    frag.appendChild(group);
   }
+
+  networkSelect.appendChild(frag);
+}
+
+function renderIspToggles() {
+  const enabled = sanitizeEnabledIsps(state.enabledIsps);
+  if (ispCountBadge) {
+    ispCountBadge.textContent = `${enabled.length} / ${SL_ISP_KEYS.length}`;
+  }
+  ispToggleChips.forEach((btn) => {
+    const key = btn.dataset.ispKey;
+    const isOn = enabled.includes(key);
+    btn.classList.toggle('active', isOn);
+    btn.setAttribute('aria-checked', String(isOn));
+  });
 }
 
 function renderCustomTargets() {
@@ -764,6 +837,10 @@ function renderCustomTargets() {
   customUrlInput.placeholder = isFull
     ? '3 of 3 saved — remove one to add'
     : 'https://example.com';
+
+  const nextSig = `${saved.map((s) => `${s.key}:${s.url}`).join('|')}|active:${state.selectedTargetKey}`;
+  if (nextSig === lastCustomTargetsSig) return;
+  lastCustomTargetsSig = nextSig;
 
   customTargetsList.innerHTML = '';
   const frag = document.createDocumentFragment();
@@ -849,7 +926,7 @@ const STARTUP_MODE_COPY = Object.assign(Object.create(null), {
 });
 
 function renderControls() {
-  syncTargetDropdownCustomOptions();
+  syncTargetDropdownOptions();
 
   const displayedKey = pendingTargetKey || state.selectedTargetKey;
   const hasOption = Array.from(networkSelect.options).some((o) => o.value === displayedKey);
@@ -874,6 +951,7 @@ function renderControls() {
   }
 
   prefSleepPause.checked = state.pauseAfterSleep;
+  renderIspToggles();
   renderCustomTargets();
 }
 
@@ -997,7 +1075,7 @@ function renderStats() {
 
   const estKB = total * 0.5;
   const estStr = estKB >= 1024 ? `${(estKB / 1024).toFixed(2)} MB` : `${estKB.toFixed(1)} KB`;
-  trafficEstimate.textContent = `Estimated overhead: ${estStr} (~0.5 KB per check)`;
+  trafficEstimate.textContent = `Rough data estimate: ${estStr} (~0.5 KB/check, excl. TLS)`;
 }
 
 // ---------------- Interactive HiDPI Latency Canvas ----------------
@@ -1032,10 +1110,13 @@ function updateChartReadout(sampleCount, avgMs) {
   }
   if (sampleCount === 0) {
     chartReadout.textContent = 'No readings yet';
+    chartReadout.removeAttribute('title');
   } else if (typeof avgMs === 'number') {
     chartReadout.textContent = `Avg ${formatLatency(avgMs)}`;
+    chartReadout.title = `Average of the last ${sampleCount} plotted checks`;
   } else {
     chartReadout.textContent = 'All missed';
+    chartReadout.removeAttribute('title');
   }
 }
 
@@ -1361,6 +1442,7 @@ function sendSettingsUpdate(patch = {}) {
   sendMsg({
     type: 'UPDATE_SETTINGS',
     selectedTargetKey: state.selectedTargetKey,
+    enabledIsps: sanitizeEnabledIsps(state.enabledIsps),
     pingInterval: state.pingInterval,
     customUrl1: state.customUrl1,
     customUrl2: state.customUrl2,
@@ -1585,6 +1667,42 @@ prefSleepPause.addEventListener('change', () => {
   sendSettingsUpdate();
 });
 
+ispToggleChips.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.ispKey;
+    if (!SL_ISP_KEYS.includes(key)) return;
+    const current = new Set(sanitizeEnabledIsps(state.enabledIsps));
+    const turningOff = current.has(key);
+    if (turningOff) {
+      current.delete(key);
+    } else {
+      current.add(key);
+    }
+    state.enabledIsps = SL_ISP_KEYS.filter((k) => current.has(k));
+
+    let fellBack = false;
+    if (turningOff && state.selectedTargetKey === key) {
+      state.selectedTargetKey = 'google';
+      fellBack = true;
+      clearSparkInspection();
+      if (state.isRunning) {
+        state.consecutiveDrops = 0;
+        state.sessionStartedAt = Date.now();
+      }
+    }
+
+    const patch = { enabledIsps: state.enabledIsps };
+    if (fellBack) patch.selectedTargetKey = state.selectedTargetKey;
+    persistLocalPrefs(patch);
+    renderControls();
+    renderMonitorStatus();
+    sendSettingsUpdate({
+      targetChanged: fellBack,
+      forceRestart: fellBack && state.isRunning
+    });
+  });
+});
+
 function flashActionMeta(buttonEl, doneText) {
   const meta = buttonEl.querySelector('.action-meta');
   if (!meta) return;
@@ -1611,11 +1729,16 @@ btnClearLogs.addEventListener('click', () => {
 });
 
 btnClearUrls.addEventListener('click', () => {
+  const wasOnCustom = state.selectedTargetKey.startsWith('custom');
   state.customUrl1 = '';
   state.customUrl2 = '';
   state.customUrl3 = '';
-  if (state.selectedTargetKey.startsWith('custom')) {
+  if (wasOnCustom) {
     state.selectedTargetKey = 'google';
+    if (state.isRunning) {
+      state.consecutiveDrops = 0;
+      state.sessionStartedAt = Date.now();
+    }
   }
   clearUrlFeedback();
   persistLocalPrefs({
@@ -1624,7 +1747,7 @@ btnClearUrls.addEventListener('click', () => {
     customUrl3: '',
     selectedTargetKey: state.selectedTargetKey
   });
-  sendMsg({ type: 'CLEAR_CUSTOM_URLS' });
+  sendMsg({ type: 'CLEAR_CUSTOM_URLS', wasOnCustom });
   renderAll(false);
   flashActionMeta(btnClearUrls, 'Cleared');
 });
@@ -1679,6 +1802,7 @@ btnFullReset.addEventListener('click', (e) => {
   clearUrlFeedback();
   state = {
     ...DEFAULT_STATE,
+    enabledIsps: [...DEFAULT_ENABLED_ISPS],
     logs: [],
     themePreference: state.themePreference,
     colorPalette: state.colorPalette,
@@ -1700,6 +1824,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
       const nextVal = changes[key].newValue;
       if (key === 'logs') {
         state.logs = Array.isArray(nextVal) ? nextVal : [];
+      } else if (key === 'enabledIsps') {
+        state.enabledIsps = sanitizeEnabledIsps(nextVal);
       } else {
         state[key] = nextVal !== undefined ? nextVal : DEFAULT_STATE[key];
       }

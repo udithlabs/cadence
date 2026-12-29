@@ -2344,6 +2344,79 @@ button {
   outline-offset: 2px;
 }
 
+/* Sri Lankan ISP Toggle Chips */
+.isp-toggle-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.isp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background-color: var(--surface-well);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, color var(--t-fast) ease-out, transform var(--t-fast) var(--ease-calm);
+}
+
+.isp-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.isp-chip:active {
+  transform: scale(0.97);
+}
+
+.isp-chip-indicator {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-muted);
+  flex-shrink: 0;
+  transition: border-color var(--t-fast) ease-out, background-color var(--t-fast) ease-out;
+}
+
+.isp-chip.active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.isp-chip.active:hover {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-ink);
+}
+
+.isp-chip.active .isp-chip-indicator {
+  border-color: var(--accent-ink);
+  background-color: var(--accent-ink);
+}
+
+.isp-chip.active .isp-chip-indicator::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  width: 3.5px;
+  height: 6px;
+  border: solid var(--accent);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(42deg);
+}
+
 .privacy-list {
   list-style: none;
   display: flex;
