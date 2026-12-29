@@ -528,6 +528,7 @@ async function performPing(gen = pingRunGeneration) {
   try {
     const targetName = getActiveTargetLabel();
     const startTime = performance.now();
+    const wallStart = Date.now();
     const timeStr = timeNow();
     const myEpoch = stateEpoch;
 
@@ -574,12 +575,16 @@ async function performPing(gen = pingRunGeneration) {
     // CRITICAL: Check for laptop sleep that occurred mid-flight BEFORE overwriting lastTick!
     if (await checkSleepGap()) return;
 
-    // Catch short mid-fetch OS sleep/suspend (<60s staleGapMs) that stretched a 4s-capped fetch
-    if (success && latencyMs > PING_TIMEOUT_MS + 3000) {
+    // Catch short mid-fetch OS sleep/suspend (<60s staleGapMs) on BOTH success AND
+    // timeout/rejection paths (wall-clock Date.now() stays accurate even if performance.now() pauses).
+    const wallElapsedMs = Math.max(0, Date.now() - wallStart);
+    const observedElapsedMs = Math.max(latencyMs || 0, wallElapsedMs);
+    if (observedElapsedMs > PING_TIMEOUT_MS + 3000) {
       if (pauseAfterSleep) {
-        await pauseAfterGap(latencyMs, false);
+        await pauseAfterGap(observedElapsedMs, false);
+        return;
       }
-      return;
+      if (success) return;
     }
 
     if (!isRunning || gen !== pingRunGeneration || myEpoch !== stateEpoch) return;
