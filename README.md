@@ -89,7 +89,7 @@ Curious how the dual-layer MV3 timing loop, concurrency guards, storage schema, 
 
 ## Acknowledgments
 
-- Inspired by the Sri Lankan network keep-alive concept from **[Z-Pinger](https://github.com/kaali-k/Extension-Z-Pinger)** by Kalana Sahan Dillimuni — rebuilt and expanded in Cadence with zero site permissions, a brand-new offline multi-world UI, hardened concurrency/sleep/startup guardrails, and zero ads or tracking.
+- Inspired by [Z-Pinger](https://github.com/kaali-k/Extension-Z-Pinger).
 
 ---
 
