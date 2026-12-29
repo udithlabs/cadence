@@ -44,26 +44,46 @@ Privacy isn’t a toggle in Cadence—it’s enforced at the Manifest V3 boundar
 
 ## Features
 
-- **Clean Default Menu + Toggleable Sri Lankan ISPs:** Starts clutter-free with **Hutch** + **Google, Cloudflare, Quad9**; toggle **Airtel**, **Dialog**, **Hutch**, **Mobitel**, and **SLT Broadband** individually in **Settings → Sri Lankan networks**.
-- **Custom Targets in Settings:** Add up to 3 custom HTTP/HTTPS endpoints in **Settings → Custom targets** (with scheme/host validation and duplicate protection). Saved endpoints appear dynamically in the Target menu.
+- **Clean Default Menu + Toggleable Sri Lankan ISPs:** Starts clutter-free with **Hutch** + **Google**, **Cloudflare** (direct non-redirecting `204` endpoint), and **Quad9**; toggle **Airtel**, **Dialog**, **Hutch**, **Mobitel**, and **SLT Broadband** individually in **Settings → Sri Lankan networks**. Turning off an active ISP falls back cleanly to Google.
+- **Custom Targets in Settings:** Add up to 3 custom HTTP/HTTPS endpoints in **Settings → Custom targets** (with scheme/host validation, path labels, and duplicate protection). Saved endpoints appear dynamically under a **Custom** group in the Target menu.
 - **Configurable Startup Behavior (`Auto` / `Ask` / `Off`):**
-  - **Ask** *(default)* — Starts paused on a fresh browser session and shows a non-sticky desktop notification (`Turn on` / `Keep off`) that auto-dismisses after 5 seconds if ignored.
+  - **Ask** *(default)* — Starts paused on a fresh browser session and shows a non-sticky desktop notification (`Turn on` / `Keep off`) that **auto-dismisses after 5 seconds** if ignored, leaving Cadence safely off.
   - **Auto** — Starts keeping your selected target active automatically on launch.
   - **Off** — Always stays silently paused on launch until you turn it on.
-- **Laptop Sleep & Clock-Jump Guardrail:** Detects laptop sleep gaps, mid-flight OS suspends, and backward UTC clock jumps (e.g., NTP shifts), stops pinging, closes the offscreen keep-alive document, shows an amber `II` badge, and prompts before resuming.
+- **Instant Settings Persistence:** Every choice (`On browser startup`, `Pause after laptop sleep`, enabled ISPs, target, interval, custom URLs, world, and font) saves directly to local storage on click so settings survive instant popup closes and browser restarts.
+- **Laptop Sleep & Clock-Jump Guardrail:** Detects laptop sleep gaps, short mid-flight OS suspends, and backward UTC clock shifts (e.g., NTP adjustments), stops pinging, closes the offscreen keep-alive document, shows an amber `II` toolbar badge, and prompts before resuming (auto-dismissing after 5s if ignored).
 - **Tray-Safe Window Guardrail:** Pauses cleanly when all browser windows close (even if Brave stays running in the system tray).
-- **4 Atmospheric Worlds (Light & Dark):** *Lapis Tide*, *Under Glow*, *Midnight Pine*, and *Silver Spruce* — complete with bespoke inline patterns and palette-synced toolbar latency badges.
+- **4 Atmospheric Worlds (Light & Dark):** *Lapis Tide*, *Under Glow*, *Midnight Pine*, and *Silver Spruce* — complete with bespoke inline patterns and palette-synced toolbar latency badges (`ms`, `ERR`, or amber `II` when sleep-paused).
 - **3 Self-Hosted Typography Personalities:** *Editorial* (Fraunces + Source Serif 4 + Plus Jakarta Sans + JetBrains Mono), *Literary* (Instrument Serif + Newsreader + DM Sans + IBM Plex Mono), and *Modern* (Syne + Space Grotesk + DM Sans + JetBrains Mono).
-- **Live History & Telemetry:** Interactive HiDPI latency chart (last 28 checks) with average reference line, drop segmentation, fastest/average/peak metrics across logged checks (up to 60), rough data estimate (excluding TLS overhead), and one-click log copy.
+- **Interactive Sparkline, Chart & Activity Log:** Hover the 14-check Monitor sparkline for per-check timestamps, inspect the HiDPI latency chart (last 28 checks) with pointer or arrow keys, view fastest/average/peak metrics across up to 60 logged checks (stored in ~8 KB total—older entries roll off automatically), and copy the full log in one click.
 
 ---
 
-## Installation (Brave / Chrome / Edge 120+)
+## Keyboard Shortcuts
 
-1. Download **`Cadence-v1.0.2.zip`** from the [Releases](https://github.com/udithlabs/cadence/releases/latest) page and extract it to a permanent folder.
+| Key | Action |
+| :--- | :--- |
+| `Space` | Start / pause keep-alive |
+| `1` / `2` | Switch between **Monitor** and **History** |
+| `,` | Open **Settings** |
+| `Esc` | Close **Settings** or clear chart selection |
+| `←` / `→` | Step through readings on the History chart |
+
+---
+
+## Architecture
+
+Curious how the dual-layer MV3 timing loop, concurrency guards, storage schema, and zero-permission privacy boundaries work under the hood? Read **[ARCHITECTURE.md](ARCHITECTURE.md)** for Mermaid topology/state diagrams and full technical documentation.
+
+---
+
+## Installation & Upgrading (Brave / Chrome / Edge 120+)
+
+1. Download **`Cadence-v1.0.2.zip`** from the [Releases](https://github.com/udithlabs/cadence/releases/latest) page and extract the `Cadence` folder to a permanent location.
 2. Open `brave://extensions` (or `chrome://extensions`).
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the extracted `Cadence` folder.
+5. **Upgrading an existing install:** Replace the files in your `Cadence` folder and click **Reload (`↻`)** on Cadence in `brave://extensions` so the browser refreshes the cached background service worker.
 
 ---
 
